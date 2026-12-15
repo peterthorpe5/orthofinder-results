@@ -95,12 +95,20 @@ class SelectionCoverageRun:
 
     @property
     def passing_evaluations(self) -> tuple[GroupTaxonEvaluation, ...]:
-        """Return groups satisfying every active AND-composed predicate."""
+        """Return groups satisfying every active AND-composed predicate.
+
+        Returns:
+            Groups satisfying every active AND-composed predicate.
+        """
 
         return tuple(row for row in self.evaluations if row.predicate_pass)
 
     def summary(self) -> dict[str, int]:
-        """Return high-level tree, mapping, expected and group counts."""
+        """Return high-level tree, mapping, expected and group counts.
+
+        Returns:
+            High-level tree, mapping, expected and group counts.
+        """
 
         represented = sum(node.is_represented for node in self.tree.nodes)
         expected_no_data = sum(
@@ -248,7 +256,14 @@ def build_selection_coverage_run(
 
 
 def coverage_export_files(*, run: SelectionCoverageRun) -> dict[str, bytes]:
-    """Return every reconciled download file and checksum manifest in memory."""
+    """Return every reconciled download file and checksum manifest in memory.
+
+    Args:
+        run: Run (SelectionCoverageRun).
+
+    Returns:
+        Every reconciled download file and checksum manifest in memory.
+    """
 
     files: dict[str, bytes] = {
         "taxonomy_nodes.tsv": records_to_tsv(
@@ -313,7 +328,14 @@ def coverage_export_files(*, run: SelectionCoverageRun) -> dict[str, bytes]:
 
 
 def coverage_export_zip(*, run: SelectionCoverageRun) -> bytes:
-    """Return a deterministic ZIP containing every selection export."""
+    """Return a deterministic ZIP containing every selection export.
+
+    Args:
+        run: Run (SelectionCoverageRun).
+
+    Returns:
+        A deterministic ZIP containing every selection export.
+    """
 
     files = coverage_export_files(run=run)
     output = BytesIO()
@@ -384,7 +406,14 @@ def publish_selection_coverage_run(
 
 
 def _taxonomy_node_records(*, graph: TaxonomyGraph) -> tuple[dict[str, Any], ...]:
-    """Return stable derived ``taxonomy_nodes`` rows."""
+    """Return stable derived ``taxonomy_nodes`` rows.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+
+    Returns:
+        Stable derived ``taxonomy_nodes`` rows.
+    """
 
     return tuple(
         {
@@ -404,7 +433,15 @@ def _taxonomy_node_records(*, graph: TaxonomyGraph) -> tuple[dict[str, Any], ...
 def _selection_manifest(
     *, run: SelectionCoverageRun, file_checksums: Mapping[str, str]
 ) -> dict[str, Any]:
-    """Build the canonical JSON manifest before its own checksum is available."""
+    """Build the canonical JSON manifest before its own checksum is available.
+
+    Args:
+        run: Run (SelectionCoverageRun).
+        file_checksums: File checksums (Mapping[str, str]).
+
+    Returns:
+        The canonical JSON manifest before its own checksum is available.
+    """
 
     return {
         "manifest_schema_version": 1,
@@ -454,7 +491,14 @@ def _selection_manifest(
 
 
 def _validate_timestamp(*, value: str) -> None:
-    """Validate one timezone-aware UTC creation timestamp."""
+    """Validate one timezone-aware UTC creation timestamp.
+
+    Args:
+        value: Value (str).
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))

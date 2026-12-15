@@ -49,13 +49,27 @@ class BoundedExpressionRows:
 
 
 def expression_available(*, resource: ResourceIdentity) -> bool:
-    """Return whether the opened resource has the complete expression contract."""
+    """Return whether the opened resource has the complete expression contract.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+
+    Returns:
+        True if the opened resource has the complete expression contract.
+    """
 
     return EXPRESSION_RELATIONS.issubset(resource.relations)
 
 
 def expression_dimensions(*, resource: ResourceIdentity) -> dict[str, tuple[str, ...]]:
-    """Return exact packaged species, units and biological contexts."""
+    """Return exact packaged species, units and biological contexts.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+
+    Returns:
+        Exact packaged species, units and biological contexts.
+    """
 
     _require_expression(resource=resource)
     stat = resource.database_path.stat()
@@ -70,7 +84,16 @@ def expression_dimensions(*, resource: ResourceIdentity) -> dict[str, tuple[str,
 def _expression_dimensions_cached(
     *, database_path: str, size_bytes: int, modified_ns: int
 ) -> dict[str, tuple[str, ...]]:
-    """Load low-cardinality expression selectors once per unchanged resource."""
+    """Load low-cardinality expression selectors once per unchanged resource.
+
+    Args:
+        database_path: Path to the completed DuckDB database.
+        size_bytes: Source length in bytes used to invalidate cached data.
+        modified_ns: Modification timestamp in nanoseconds used to invalidate cached data.
+
+    Returns:
+        Low-cardinality expression selectors once per unchanged resource.
+    """
 
     del size_bytes, modified_ns
     connection = connect_read_only(database_path=Path(database_path))
@@ -101,7 +124,17 @@ def expression_group_summaries(
     hierarchy_node: str,
     group_ids: Sequence[str],
 ) -> tuple[dict[str, Any], ...]:
-    """Return packaged mapping and expression coverage for selected groups."""
+    """Return packaged mapping and expression coverage for selected groups.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+        group_ids: Exact group labels at the selected level.
+
+    Returns:
+        Packaged mapping and expression coverage for selected groups.
+    """
 
     selected = _validate_group_ids(group_ids=group_ids, maximum=2_000)
     _require_group_type(group_type=group_type)
@@ -254,7 +287,21 @@ def expression_heatmap_cells(
     species: Sequence[str] = (),
     maximum_cells: int = 50_000,
 ) -> tuple[dict[str, Any], ...]:
-    """Aggregate selected groups into unit-safe group/species/context cells."""
+    """Aggregate selected groups into unit-safe group/species/context cells.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+        group_ids: Exact group labels at the selected level.
+        context_column: Context column (str).
+        expression_unit: Abundance unit shared by all selected observations.
+        species: Species labels in the current analysis.
+        maximum_cells: Maximum cells (int).
+
+    Returns:
+        Species and group evidence for the selected expression context.
+    """
 
     selected = _validate_group_ids(group_ids=group_ids, maximum=25)
     table = _require_group_type(group_type=group_type)
@@ -391,7 +438,17 @@ def expression_member_evidence(
     hierarchy_node: str,
     group_id: str,
 ) -> tuple[dict[str, Any], ...]:
-    """Return exact mapping and aggregate expression states for one group."""
+    """Return exact mapping and aggregate expression states for one group.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+        group_id: Exact group label within this run, authority and node.
+
+    Returns:
+        Exact mapping and aggregate expression states for one group.
+    """
 
     selected = _validate_group_ids(group_ids=(group_id,), maximum=1)[0]
     table = _require_group_type(group_type=group_type)
@@ -423,7 +480,14 @@ def expression_member_evidence(
 
 
 def _require_expression(*, resource: ResourceIdentity) -> None:
-    """Reject resources lacking the complete schema-5 expression contract."""
+    """Reject resources lacking the complete schema-5 expression contract.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     missing = sorted(EXPRESSION_RELATIONS.difference(resource.relations))
     if missing:
@@ -434,7 +498,14 @@ def _require_expression(*, resource: ResourceIdentity) -> None:
 
 
 def _require_group_type(*, group_type: str) -> str:
-    """Return the allow-listed membership table for one group authority."""
+    """Return the allow-listed membership table for one group authority.
+
+    Args:
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+
+    Returns:
+        The allow-listed membership table for one group authority.
+    """
 
     try:
         return _GROUP_TABLES[group_type]
@@ -445,7 +516,15 @@ def _require_group_type(*, group_type: str) -> str:
 
 
 def _validate_group_ids(*, group_ids: Sequence[str], maximum: int) -> tuple[str, ...]:
-    """Return a bounded, unique, non-empty group selection."""
+    """Return a bounded, unique, non-empty group selection.
+
+    Args:
+        group_ids: Exact group labels at the selected level.
+        maximum: Maximum (int).
+
+    Returns:
+        A bounded, unique, non-empty group selection.
+    """
 
     selected = tuple(
         dict.fromkeys(str(value).strip() for value in group_ids if str(value).strip())
@@ -458,7 +537,14 @@ def _validate_group_ids(*, group_ids: Sequence[str], maximum: int) -> tuple[str,
 
 
 def _normalise_species(*, species: Sequence[str]) -> tuple[str, ...]:
-    """Return bounded, unique species labels safe for parameterised queries."""
+    """Return bounded, unique species labels safe for parameterised queries.
+
+    Args:
+        species: Species labels in the current analysis.
+
+    Returns:
+        Bounded, unique species labels safe for parameterised queries.
+    """
 
     selected = tuple(
         sorted({str(value).strip() for value in species if str(value).strip()})
@@ -471,7 +557,14 @@ def _normalise_species(*, species: Sequence[str]) -> tuple[str, ...]:
 
 
 def _validate_maximum_rows(*, maximum_rows: int) -> int:
-    """Return a defensive bounded row limit for detailed expression exports."""
+    """Return a defensive bounded row limit for detailed expression exports.
+
+    Args:
+        maximum_rows: Upper bound on rows returned after all filters.
+
+    Returns:
+        A defensive bounded row limit for detailed expression exports.
+    """
 
     if not isinstance(maximum_rows, int) or isinstance(maximum_rows, bool):
         raise InputValidationError("Expression row limit must be an integer.")

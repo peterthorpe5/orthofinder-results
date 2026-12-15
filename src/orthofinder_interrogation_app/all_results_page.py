@@ -183,6 +183,9 @@ def render_all_distance_results(*, service: OrthoFinderQueryService) -> None:
 
     Args:
         service: Read-only query service for one validated resource.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
 
     st.header("All distance results")
@@ -311,7 +314,15 @@ def _display_result_rows(
     rows: tuple[dict[str, Any], ...],
     selected_labels: tuple[str, ...],
 ) -> tuple[dict[str, Any], ...]:
-    """Map selected raw result fields to plain-language headings."""
+    """Map selected raw result fields to plain-language headings.
+
+    Args:
+        rows: Records to process in the supplied order.
+        selected_labels: Selected labels (tuple[str, ...]).
+
+    Returns:
+        Rows keyed by the selected plain-language headings.
+    """
 
     unsupported = tuple(label for label in selected_labels if label not in _RESULT_COLUMNS)
     if unsupported:
@@ -332,6 +343,10 @@ def _display_result_rows(
 
 
 def all_result_column_definitions() -> Mapping[str, str]:
-    """Return the complete immutable plain-language column dictionary."""
+    """Return the complete immutable plain-language column dictionary.
+
+    Returns:
+        The complete immutable plain-language column dictionary.
+    """
 
     return {label: definition for label, (_, definition) in _RESULT_COLUMNS.items()}

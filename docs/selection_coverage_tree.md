@@ -68,7 +68,7 @@ Example submission for the Dundee Barton partition:
 ```bash
 REPO_ROOT="/gpfs/uod-scale-01/cluster/gjb_lab/pthorpe001/2026_E3_protac/orthofinder-results"
 RESOURCE_DIR="/gpfs/uod-scale-01/cluster/gjb_lab/pthorpe001/2026_E3_protac/orthofinder_results_resources/results_feb26_of2_5_5_standalone_pilot25_v0_1_5"
-TAXONOMY_MAP="${REPO_ROOT}/examples/results_feb26_ncbi_taxonomy_mapping_20260907.tsv"
+TAXONOMY_MAP="${REPO_ROOT}/src/orthofinder_interrogation_app/data/results_feb26_ncbi_taxonomy_mapping_20260907.tsv"
 OUTPUT_DIR="/gpfs/uod-scale-01/cluster/gjb_lab/pthorpe001/2026_E3_protac/orthofinder_results_resources/selection_coverage_e3_v0_7_0"
 LOG_DIR="/gpfs/uod-scale-01/cluster/gjb_lab/pthorpe001/2026_E3_protac/orthofinder_results_resources/slurm_logs/selection_coverage_e3_v0_7_0"
 

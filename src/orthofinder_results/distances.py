@@ -324,7 +324,23 @@ def _calculate_patristic_tree(
     member_aliases: Mapping[str, Mapping[str, str]] | None,
     required_member_ids: Sequence[str],
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Calculate distances from one already parsed Biopython tree."""
+    """Calculate distances from one already parsed Biopython tree.
+
+    Args:
+        tree: Tree.
+        source_label: Source label (str).
+        run_id: Exact run identifier used to scope the group keys.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+        group_id: Exact group label within this run, authority and node.
+        max_members: Maximum number of proteins admitted to the calculation.
+        member_ids: Exact protein identifiers for the selected group.
+        member_aliases: Member aliases (Mapping[str, Mapping[str, str]] | None).
+        required_member_ids: Required member IDs (Sequence[str]).
+
+    Returns:
+        Distances from one already parsed Biopython tree.
+    """
 
     terminals = tree.get_terminals()
     names = [terminal.name or "" for terminal in terminals]

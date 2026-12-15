@@ -123,19 +123,31 @@ class FocusSelection:
 
     @property
     def group_keys(self) -> frozenset[str]:
-        """Return all selected collision-safe group keys."""
+        """Return all selected collision-safe group keys.
+
+        Returns:
+            All selected collision-safe group keys.
+        """
 
         return frozenset(_group_key(row=row) for row in self.group_statistics)
 
     @property
     def matched_seed_count(self) -> int:
-        """Return the number of enabled seed identifiers matched at least once."""
+        """Return the number of enabled seed identifiers matched at least once.
+
+        Returns:
+            The number of enabled seed identifiers matched at least once.
+        """
 
         return sum(row["match_status"] == "MATCHED" for row in self.audit_rows)
 
     @property
     def selected_tree_ids(self) -> frozenset[str]:
-        """Return possible tree identifiers for all selected groups."""
+        """Return possible tree identifiers for all selected groups.
+
+        Returns:
+            Possible tree identifiers for all selected groups.
+        """
 
         identifiers: set[str] = set()
         for row in self.group_statistics:
@@ -261,6 +273,9 @@ def publish_focus_selection(*, tables_dir: Path, selection: FocusSelection) -> N
     Args:
         tables_dir: Analytical TSV output directory.
         selection: Completed deterministic focus selection.
+
+    Returns:
+        None.
     """
 
     write_tsv(
@@ -663,7 +678,11 @@ def _joined_values(*, matches: Sequence[Mapping[str, Any]], field: str) -> str:
 
 
 def _distance_numeric_fields() -> frozenset[str]:
-    """Return summary fields whose unavailable values must remain blank."""
+    """Return summary fields whose unavailable values must remain blank.
+
+    Returns:
+        Summary fields whose unavailable values must remain blank.
+    """
 
     return frozenset(
         {

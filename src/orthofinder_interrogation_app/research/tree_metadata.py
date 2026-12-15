@@ -79,6 +79,9 @@ def label_streamtree_partitions(*, dataset: dict[str, object]) -> None:
         Non-monophyletic subclusters may occupy several distinctly labelled parts. This
         labels actual inferred branches without modifying topology or inventing ancestry.
         Mixed and unassigned clades remain ordinary tree branches.
+
+    Returns:
+        None.
     """
     root = dataset["tree"]
     stack = [(root, False)]

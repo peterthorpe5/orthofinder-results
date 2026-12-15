@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-14
+
+- Restore the focused conservation launcher. Anchor terminal regex alternatives,
+  validate sequence keys and filter by species and lineage before limiting results.
+- Show individual tails and compare reference-relative C-terminal overhangs.
+- Integrate the pinned Protein Signature Analysis campaign viewer, CLI and workbench.
+  Preserve composite HOG keys and sequence checksums when preparing a family.
+- Add synthetic integration data, workflow diagrams and a results interpretation guide.
+- Enforce a combined coverage minimum of 95.01%, publish the measurement and
+  check Google-style input and result documentation across both Python packages.
+- Remove superseded launch examples, duplicate taxonomy and the old broad focus list.
+  Existing schema-5 resources do not need rebuilding.
+
 ## 0.13.0 - 2026-10-22
 
 - Port the supplied E3 v0.20.0 guided workbench: Start here, page aims/steps,

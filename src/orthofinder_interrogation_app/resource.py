@@ -148,7 +148,14 @@ def connect_read_only(*, database_path: Path) -> duckdb.DuckDBPyConnection:
 
 
 def _resource_root_for_database(*, database_path: Path) -> Path | None:
-    """Find the conventional resource root for a direct DuckDB path."""
+    """Find the conventional resource root for a direct DuckDB path.
+
+    Args:
+        database_path: Path to the completed DuckDB database.
+
+    Returns:
+        The conventional resource root for a direct DuckDB path.
+    """
 
     parent = database_path.parent
     candidate = parent.parent if parent.name == "duckdb" else None
@@ -158,7 +165,14 @@ def _resource_root_for_database(*, database_path: Path) -> Path | None:
 
 
 def _read_manifest(*, path: Path) -> dict[str, Any]:
-    """Read and validate a completed resource manifest."""
+    """Read and validate a completed resource manifest.
+
+    Args:
+        path: JSON manifest of the completed resource.
+
+    Returns:
+        And validate a completed resource manifest.
+    """
 
     if not path.is_file():
         raise InputValidationError(f"Completed resource lacks run_manifest.json: {path}")
@@ -174,7 +188,14 @@ def _read_manifest(*, path: Path) -> dict[str, Any]:
 
 
 def _inspect_database(*, path: Path) -> tuple[int, set[str], tuple[str, ...]]:
-    """Read schema, relation and run identities from a DuckDB file."""
+    """Read schema, relation and run identities from a DuckDB file.
+
+    Args:
+        path: DuckDB file to open for schema inspection.
+
+    Returns:
+        Schema, relation and run identities from a DuckDB file.
+    """
 
     connection = connect_read_only(database_path=path)
     try:
@@ -205,7 +226,14 @@ def _inspect_database(*, path: Path) -> tuple[int, set[str], tuple[str, ...]]:
 
 
 def _integer_counts(*, record: object) -> dict[str, int]:
-    """Retain valid manifest integer counts without fabricating missing values."""
+    """Retain valid manifest integer counts without fabricating missing values.
+
+    Args:
+        record: Individual record to process in this step.
+
+    Returns:
+        Counts indexed by their original labels.
+    """
 
     if not isinstance(record, dict):
         return {}

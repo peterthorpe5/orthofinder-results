@@ -134,6 +134,9 @@ def render_dispersion_benchmarks(*, service: OrthoFinderQueryService) -> None:
 
     Args:
         service: Read-only query service for one validated completed resource.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
 
     st.header("Calibrated dispersion results")
@@ -211,7 +214,20 @@ def _render_results_summary(
     metric: str,
     metric_label: str,
 ) -> None:
-    """Render plain-language findings and two complementary interactive graphs."""
+    """Render plain-language findings and two complementary interactive graphs.
+
+    Args:
+        service: Read-only query service bound to the current run.
+        profiles: Benchmark profile definitions for the run.
+        catalogue: Reference catalogue used to resolve the selected identifiers.
+        classifications: Classifications (Sequence[Mapping[str, Any]]).
+        contrast_rows: Contrast rows (Sequence[Mapping[str, Any]]).
+        metric: Distance statistic selected for comparison.
+        metric_label: Human-readable name for the selected statistic.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.subheader("What was analysed?")
     columns = st.columns(5)
@@ -361,7 +377,15 @@ def _render_marker_browser(
     service: OrthoFinderQueryService,
     profiles: Sequence[Mapping[str, Any]],
 ) -> None:
-    """Render profile-defining genes and complete selected-cluster membership."""
+    """Render profile-defining genes and complete selected-cluster membership.
+
+    Args:
+        service: Read-only query service bound to the current run.
+        profiles: Benchmark profile definitions for the run.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.subheader("Genes and proteins defining each biological profile")
     st.write(
@@ -509,7 +533,19 @@ def _render_detailed_results(
     metric: str,
     metric_label: str,
 ) -> None:
-    """Render complete profile and individual-cluster statistical controls."""
+    """Render complete profile and individual-cluster statistical controls.
+
+    Args:
+        service: Read-only query service bound to the current run.
+        profiles: Benchmark profile definitions for the run.
+        catalogue: Reference catalogue used to resolve the selected identifiers.
+        contrast_rows: Contrast rows (Sequence[Mapping[str, Any]]).
+        metric: Distance statistic selected for comparison.
+        metric_label: Human-readable name for the selected statistic.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     profile_rows = tuple(_display_profile(row=row) for row in profiles)
     with st.expander("Available biological profiles and exact profile IDs"):
@@ -753,7 +789,14 @@ def _render_detailed_results(
 def _headline_contrasts(
     *, rows: Sequence[Mapping[str, Any]]
 ) -> tuple[Mapping[str, Any], ...]:
-    """Return broad biological contrasts in a stable interpretation order."""
+    """Return broad biological contrasts in a stable interpretation order.
+
+    Args:
+        rows: Records to process in the supplied order.
+
+    Returns:
+        Broad biological contrasts in a stable interpretation order.
+    """
 
     indexed = {
         (str(row["target_profile_id"]), str(row["reference_profile_id"])): row
@@ -765,7 +808,15 @@ def _headline_contrasts(
 def _contrast_summary(
     *, row: Mapping[str, Any], metric_label: str
 ) -> tuple[str, bool]:
-    """Return a plain-language result and whether it passed FDR control."""
+    """Return a plain-language result and whether it passed FDR control.
+
+    Args:
+        row: One record keyed by source column name.
+        metric_label: Human-readable name for the selected statistic.
+
+    Returns:
+        A plain-language result and whether it passed FDR control.
+    """
 
     target = benchmark_profile_label(profile_id=str(row["target_profile_id"]))
     reference = benchmark_profile_label(profile_id=str(row["reference_profile_id"]))
@@ -814,7 +865,15 @@ def _contrast_summary(
 def _profile_group_count(
     *, profiles: Sequence[Mapping[str, Any]], profile_id: str
 ) -> int:
-    """Return a pooled profile's distinct cluster count or zero."""
+    """Return a pooled profile's distinct cluster count or zero.
+
+    Args:
+        profiles: Benchmark profile definitions for the run.
+        profile_id: Stable identifier of the benchmark profile.
+
+    Returns:
+        A pooled profile's distinct cluster count or zero.
+    """
 
     return sum(
         int(row["group_count"])
@@ -824,7 +883,14 @@ def _profile_group_count(
 
 
 def _metric_from_label(*, label: str) -> str:
-    """Return the exact metric key for one user-facing label."""
+    """Return the exact metric key for one user-facing label.
+
+    Args:
+        label: Label (str).
+
+    Returns:
+        The exact metric key for one user-facing label.
+    """
 
     for metric in BENCHMARK_METRICS:
         if _METRIC_LABELS[metric] == label:
@@ -833,7 +899,14 @@ def _metric_from_label(*, label: str) -> str:
 
 
 def _display_profile(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return one profile row with plain-language headings."""
+    """Return one profile row with plain-language headings.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        One profile row with plain-language headings.
+    """
 
     profile_id = str(row["profile_id"])
     return {
@@ -847,7 +920,14 @@ def _display_profile(*, row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _display_marker(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return one matched marker row with explicit group and provenance fields."""
+    """Return one matched marker row with explicit group and provenance fields.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        One matched marker row with explicit group and provenance fields.
+    """
 
     profile_id = str(row["profile_id"])
     return {
@@ -874,7 +954,15 @@ def _display_marker(*, row: Mapping[str, Any]) -> dict[str, Any]:
 def _display_member(
     *, row: Mapping[str, Any], marker_members: set[str]
 ) -> dict[str, Any]:
-    """Return one cluster member and flag profile-defining matched proteins."""
+    """Return one cluster member and flag profile-defining matched proteins.
+
+    Args:
+        row: One record keyed by source column name.
+        marker_members: Marker members (set[str]).
+
+    Returns:
+        One cluster member and flag profile-defining matched proteins.
+    """
 
     member_id = str(row["member_id"])
     return {
@@ -887,7 +975,14 @@ def _display_member(
 
 
 def _display_classification(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return one matched-control classification with readable headings."""
+    """Return one matched-control classification with readable headings.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        One matched-control classification with readable headings.
+    """
 
     return {
         "Group": row["group_id"],
@@ -911,7 +1006,14 @@ def _display_classification(*, row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _display_contrast(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return one contrast row with readable names and exact identifiers."""
+    """Return one contrast row with readable names and exact identifiers.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        One contrast row with readable names and exact identifiers.
+    """
 
     target_id = str(row["target_profile_id"])
     reference_id = str(row["reference_profile_id"])
@@ -934,7 +1036,14 @@ def _display_contrast(*, row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _display_individual(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return one individual comparison row with intuitive headings."""
+    """Return one individual comparison row with intuitive headings.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        One individual comparison row with intuitive headings.
+    """
 
     background_id = str(row["background_profile_id"])
     return {
@@ -955,7 +1064,14 @@ def _display_individual(*, row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _cluster_label(*, row: Mapping[str, Any]) -> str:
-    """Return an informative stable selector label for one benchmark target."""
+    """Return an informative stable selector label for one benchmark target.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        An informative stable selector label for one benchmark target.
+    """
 
     profiles = ", ".join(
         benchmark_profile_label(profile_id=value)
@@ -969,7 +1085,14 @@ def _cluster_label(*, row: Mapping[str, Any]) -> str:
 
 
 def _marker_match_label(*, row: Mapping[str, Any]) -> str:
-    """Return a unique marker, group and matched-protein selector label."""
+    """Return a unique marker, group and matched-protein selector label.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        A unique marker, group and matched-protein selector label.
+    """
 
     name = str(row.get("marker_name", "")).strip()
     description = f" — {name[:80]}" if name else ""
@@ -980,7 +1103,15 @@ def _marker_match_label(*, row: Mapping[str, Any]) -> str:
 
 
 def _group_key(*, row: Mapping[str, Any], run_id: str) -> GroupKey:
-    """Return a collision-safe group key from a benchmark result row."""
+    """Return a collision-safe group key from a benchmark result row.
+
+    Args:
+        row: One record keyed by source column name.
+        run_id: Exact run identifier used to scope the group keys.
+
+    Returns:
+        A collision-safe group key from a benchmark result row.
+    """
 
     return GroupKey(
         run_id=run_id,
@@ -991,14 +1122,28 @@ def _group_key(*, row: Mapping[str, Any], run_id: str) -> GroupKey:
 
 
 def _open_group_in_explorer(*, key: GroupKey) -> None:
-    """Store a benchmark cluster and navigate from a Streamlit callback."""
+    """Store a benchmark cluster and navigate from a Streamlit callback.
+
+    Args:
+        key: Exact run, authority, node and group identifier.
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     _store_active_group(key=key)
     st.session_state["app_page"] = "Cluster explorer"
 
 
 def _column_config(*, descriptions: Mapping[str, str]) -> dict[str, Any]:
-    """Return hoverable Streamlit column descriptions."""
+    """Return hoverable Streamlit column descriptions.
+
+    Args:
+        descriptions: Help text keyed by displayed column name.
+
+    Returns:
+        Hoverable Streamlit column descriptions.
+    """
 
     return {
         label: st.column_config.Column(label=label, help=description)
@@ -1007,14 +1152,28 @@ def _column_config(*, descriptions: Mapping[str, str]) -> dict[str, Any]:
 
 
 def _safe_file_token(*, value: str) -> str:
-    """Return a filesystem-safe deterministic export filename token."""
+    """Return a filesystem-safe deterministic export filename token.
+
+    Args:
+        value: Value (str).
+
+    Returns:
+        A filesystem-safe deterministic export filename token.
+    """
 
     token = re.sub(r"[^A-Za-z0-9._-]+", "_", value.strip()).strip("._-")
     return token[:120] or "benchmark_profile"
 
 
 def _format_number(*, value: object) -> str:
-    """Format an optional numeric value without converting absence to zero."""
+    """Format an optional numeric value without converting absence to zero.
+
+    Args:
+        value: Value (object).
+
+    Returns:
+        An optional numeric value without converting absence to zero.
+    """
 
     if value is None or value == "":
         return "Unavailable"

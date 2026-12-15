@@ -22,7 +22,11 @@ _LOGGER = logging.getLogger("orthofinder_interrogation_app.taxonomy_cli")
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the all-named-option taxonomy candidate parser."""
+    """Build the all-named-option taxonomy candidate parser.
+
+    Returns:
+        The all-named-option taxonomy candidate parser.
+    """
 
     parser = argparse.ArgumentParser(
         prog="orthofinder-taxonomy-map",
@@ -103,7 +107,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _validate_sidecar_location(*, output: Path, resource_path: Path) -> None:
-    """Reject mapping writes inside the immutable completed resource."""
+    """Reject mapping writes inside the immutable completed resource.
+
+    Args:
+        output: Output (Path).
+        resource_path: Root of the completed read-only resource.
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     resource = Path(resource_path).expanduser().resolve()
     resource_root = resource if resource.is_dir() else resource.parent

@@ -206,7 +206,15 @@ class ExpressionAuthority:
     records: tuple[ExpressionResource, ...]
 
     def paths(self, *, resource_type: str, species: Iterable[str]) -> tuple[Path, ...]:
-        """Return selected partitions matching exact case-insensitive species labels."""
+        """Return selected partitions matching exact case-insensitive species labels.
+
+        Args:
+            resource_type: Resource type (str).
+            species: Species labels in the current analysis.
+
+        Returns:
+            Selected partitions matching exact case-insensitive species labels.
+        """
 
         selected = {str(value).strip().upper() for value in species if str(value).strip()}
         return tuple(
@@ -477,7 +485,15 @@ def publish_expression_evidence(
 
 
 def _run_expression_worker(*, request_path: Path, metadata_path: Path) -> Mapping[str, Any]:
-    """Run the native DuckDB workload in a fresh, diagnosable process."""
+    """Run the native DuckDB workload in a fresh, diagnosable process.
+
+    Args:
+        request_path: Request path (Path).
+        metadata_path: Metadata path (Path).
+
+    Returns:
+        Mapping[str, Any]: Run expression worker.
+    """
 
     environment = dict(os.environ)
     environment["MALLOC_ARENA_MAX"] = "2"
@@ -541,7 +557,14 @@ def _run_expression_worker(*, request_path: Path, metadata_path: Path) -> Mappin
 
 
 def _read_expression_worker_metadata(*, path: Path) -> Mapping[str, Any] | None:
-    """Read an optional success or controlled-failure worker record."""
+    """Read an optional success or controlled-failure worker record.
+
+    Args:
+        path: Metadata written by the expression worker.
+
+    Returns:
+        An optional success or controlled-failure worker record.
+    """
 
     source = Path(path).expanduser().resolve()
     if not source.is_file():
@@ -558,7 +581,14 @@ def _read_expression_worker_metadata(*, path: Path) -> Mapping[str, Any] | None:
 
 
 def _publish_expression_worker(*, request: Mapping[str, Any]) -> Mapping[str, Any]:
-    """Execute one file-backed RNA-seq integration worker."""
+    """Execute one file-backed RNA-seq integration worker.
+
+    Args:
+        request: Request (Mapping[str, Any]).
+
+    Returns:
+        Mapping[str, Any]: Publish expression worker.
+    """
 
     tables_dir = Path(str(request["tables_dir"])).expanduser().resolve()
     work_dir = Path(str(request["work_dir"])).expanduser().resolve()
@@ -713,7 +743,16 @@ def _publish_expression_worker(*, request: Mapping[str, Any]) -> Mapping[str, An
 
 @contextmanager
 def _expression_substage(*, name: str, database_path: Path, spill_path: Path) -> Iterable[None]:
-    """Log elapsed time, resident memory and disk use around one large operation."""
+    """Log elapsed time, resident memory and disk use around one large operation.
+
+    Args:
+        name: Name (str).
+        database_path: Path to the completed DuckDB database.
+        spill_path: Spill path (Path).
+
+    Yields:
+        Iterable[None]: Expression substage.
+    """
 
     started = time.perf_counter()
     _LOGGER.info(
@@ -745,7 +784,14 @@ def _expression_substage(*, name: str, database_path: Path, spill_path: Path) ->
 
 
 def _directory_size_bytes(*, path: Path) -> int:
-    """Return the total size of regular files below a small work directory."""
+    """Return the total size of regular files below a small work directory.
+
+    Args:
+        path: Root whose regular files contribute to the byte count.
+
+    Returns:
+        The total size of regular files below a small work directory.
+    """
 
     source = Path(path)
     if not source.is_dir():
@@ -754,7 +800,11 @@ def _directory_size_bytes(*, path: Path) -> int:
 
 
 def peak_rss_mib() -> float:
-    """Return this process's peak resident set size in MiB."""
+    """Return this process's peak resident set size in MiB.
+
+    Returns:
+        This process's peak resident set size in MiB.
+    """
 
     maximum = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     divisor = 1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0
@@ -768,7 +818,17 @@ def _validate_controls(
     threads: int,
     memory_limit_mb: int,
 ) -> None:
-    """Validate bounded expression controls before opening large resources."""
+    """Validate bounded expression controls before opening large resources.
+
+    Args:
+        minimum_expression_value: Lower abundance bound for a positive observation.
+        broad_positive_fraction: Broad positive fraction (float).
+        threads: Maximum worker threads for this operation.
+        memory_limit_mb: Memory budget in megabytes for the worker.
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     if not math.isfinite(minimum_expression_value) or minimum_expression_value < 0:
         raise InputValidationError("Minimum expression value must be finite and non-negative.")
@@ -787,7 +847,17 @@ def _iter_aliases(
     additional_aliases_path: Path | None,
     allowed_species: set[str] | None = None,
 ) -> Iterable[Mapping[str, Any]]:
-    """Yield deterministic exact aliases for each OrthoFinder member."""
+    """Yield deterministic exact aliases for each OrthoFinder member.
+
+    Args:
+        sequence_path: Input file containing the protein sequences.
+        run_id: Exact run identifier used to scope the group keys.
+        additional_aliases_path: Additional aliases path (Path | None).
+        allowed_species: Allowed species (set[str] | None).
+
+    Yields:
+        Deterministic exact aliases for each OrthoFinder member.
+    """
 
     selected_species = (
         {value.upper() for value in allowed_species} if allowed_species is not None else None
@@ -866,7 +936,15 @@ def _iter_aliases(
 
 
 def _header_aliases(*, member_id: str, raw_header: str) -> list[tuple[str, str, int, str]]:
-    """Return exact identifiers encoded by one source protein header."""
+    """Return exact identifiers encoded by one source protein header.
+
+    Args:
+        member_id: Protein identifier within its OrthoFinder species.
+        raw_header: Unmodified FASTA description line.
+
+    Returns:
+        Exact identifiers encoded by one source protein header.
+    """
 
     aliases: list[tuple[str, str, int, str]] = []
     if member_id:
@@ -904,7 +982,17 @@ def _create_source_views(
     all_expression_paths: Sequence[Path],
     metadata_paths: Sequence[Path],
 ) -> None:
-    """Validate source schemas and create pruned temporary views."""
+    """Validate source schemas and create pruned temporary views.
+
+    Args:
+        connection: Open DuckDB connection owned by the caller.
+        expression_paths: Source expression files for the requested species.
+        all_expression_paths: All expression paths (Sequence[Path]).
+        metadata_paths: Metadata paths (Sequence[Path]).
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     if not all_expression_paths:
         raise InputValidationError("Expression authority contains no expression partitions.")
@@ -993,7 +1081,14 @@ def _create_source_views(
 
 
 def _validate_atlas_rows(*, connection: duckdb.DuckDBPyConnection) -> None:
-    """Reject mixed, duplicated or scientifically invalid expression records."""
+    """Reject mixed, duplicated or scientifically invalid expression records.
+
+    Args:
+        connection: Open DuckDB connection owned by the caller.
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     invalid_units = _scalar_int(
         connection,
@@ -1037,7 +1132,23 @@ def _create_expression_tables(
     database_path: Path,
     spill_path: Path,
 ) -> None:
-    """Create normalised mappings and summaries with disk-backed intermediates."""
+    """Create normalised mappings and summaries with disk-backed intermediates.
+
+    Args:
+        connection: Open DuckDB connection owned by the caller.
+        sequence_path: Input file containing the protein sequences.
+        alias_path: Alias path (Path).
+        hog_path: Hog path (Path).
+        legacy_path: Legacy path (Path).
+        context_path: Context path (Path).
+        minimum_expression_value: Lower abundance bound for a positive observation.
+        broad_positive_fraction: Broad positive fraction (float).
+        database_path: Path to the completed DuckDB database.
+        spill_path: Spill path (Path).
+
+    Returns:
+        None.
+    """
 
     sequences = _tsv_query(path=sequence_path)
     aliases = _tsv_query(path=alias_path)
@@ -1318,7 +1429,18 @@ def _execute_expression_sql(
     database_path: Path,
     spill_path: Path,
 ) -> None:
-    """Execute one trusted expression SQL statement with resource diagnostics."""
+    """Execute one trusted expression SQL statement with resource diagnostics.
+
+    Args:
+        connection: Open DuckDB connection owned by the caller.
+        name: Name (str).
+        query: Query (str).
+        database_path: Path to the completed DuckDB database.
+        spill_path: Spill path (Path).
+
+    Returns:
+        None.
+    """
 
     with _expression_substage(
         name=name,
@@ -1329,7 +1451,14 @@ def _execute_expression_sql(
 
 
 def _parquet_query(*, paths: Sequence[Path]) -> str:
-    """Return a controlled DuckDB Parquet scan over verified paths."""
+    """Return a controlled DuckDB Parquet scan over verified paths.
+
+    Args:
+        paths: Paths (Sequence[Path]).
+
+    Returns:
+        A controlled DuckDB Parquet scan over verified paths.
+    """
 
     if not paths:
         raise InputValidationError("At least one Expression Atlas Parquet path is required.")
@@ -1338,7 +1467,14 @@ def _parquet_query(*, paths: Sequence[Path]) -> str:
 
 
 def _tsv_query(*, path: Path) -> str:
-    """Return a controlled all-VARCHAR DuckDB TSV scan."""
+    """Return a controlled all-VARCHAR DuckDB TSV scan.
+
+    Args:
+        path: Tab-separated input table.
+
+    Returns:
+        A controlled all-VARCHAR DuckDB TSV scan.
+    """
 
     literal = str(Path(path).resolve()).replace("'", "''")
     return (
@@ -1354,7 +1490,17 @@ def _write_query(
     path: Path,
     fieldnames: tuple[str, ...],
 ) -> int:
-    """Stream one DuckDB result into the package's unquoted TSV authority."""
+    """Stream one DuckDB result into the package's unquoted TSV authority.
+
+    Args:
+        connection: Open DuckDB connection owned by the caller.
+        query: Query (str).
+        path: Destination of the tab-separated query results.
+        fieldnames: Output fields in their required serialisation order.
+
+    Yields:
+        Number of result records written, excluding the header.
+    """
 
     cursor = connection.execute(query)
     observed = tuple(str(column[0]) for column in cursor.description)
@@ -1365,6 +1511,11 @@ def _write_query(
     batches = cursor.to_arrow_reader(65_536)
 
     def records() -> Iterable[Mapping[str, Any]]:
+        """Yield one mapping per row in successive Arrow batches.
+
+        Yields:
+            One mapping per row in successive Arrow batches.
+        """
         for batch in batches:
             yield from batch.to_pylist()
 
@@ -1420,26 +1571,57 @@ def _write_query_parquet(
 
 
 def _sql_literal(value: str) -> str:
-    """Return one safely quoted SQL string literal for a trusted file path."""
+    """Return one safely quoted SQL string literal for a trusted file path.
+
+    Args:
+        value: Value (str).
+
+    Returns:
+        One safely quoted SQL string literal for a trusted file path.
+    """
 
     return "'" + str(value).replace("'", "''") + "'"
 
 
 def _row_count(connection: duckdb.DuckDBPyConnection, relation: str, condition: str = "") -> int:
-    """Return one exact temporary-relation row count."""
+    """Return one exact temporary-relation row count.
+
+    Args:
+        connection: Open DuckDB connection owned by the caller.
+        relation: Relation (str).
+        condition: Condition (str).
+
+    Returns:
+        One exact temporary-relation row count.
+    """
 
     where = f" WHERE {condition}" if condition else ""
     return _scalar_int(connection, f"SELECT count(*) FROM {relation}{where}")
 
 
 def _scalar_int(connection: duckdb.DuckDBPyConnection, query: str) -> int:
-    """Execute a trusted internal scalar query and return an integer."""
+    """Execute a trusted internal scalar query and return an integer.
+
+    Args:
+        connection: Open DuckDB connection owned by the caller.
+        query: Query (str).
+
+    Returns:
+        An integer.
+    """
 
     return int(connection.execute(query).fetchone()[0])
 
 
 def _remove_empty_directory(*, path: Path) -> None:
-    """Remove a DuckDB spill directory only when it is empty."""
+    """Remove a DuckDB spill directory only when it is empty.
+
+    Args:
+        path: Directory to remove only if empty.
+
+    Returns:
+        None.
+    """
 
     try:
         path.rmdir()
@@ -1448,7 +1630,14 @@ def _remove_empty_directory(*, path: Path) -> None:
 
 
 def _load_worker_request(*, path: Path) -> Mapping[str, Any]:
-    """Read and minimally validate one private RNA-seq worker request."""
+    """Read and minimally validate one private RNA-seq worker request.
+
+    Args:
+        path: JSON request created for the worker.
+
+    Returns:
+        And minimally validate one private RNA-seq worker request.
+    """
 
     source = Path(path).expanduser().resolve()
     if not source.is_file():
@@ -1480,7 +1669,11 @@ def _load_worker_request(*, path: Path) -> Mapping[str, Any]:
 
 
 def build_worker_parser() -> argparse.ArgumentParser:
-    """Return the named-option parser for the private RNA-seq worker."""
+    """Return the named-option parser for the private RNA-seq worker.
+
+    Returns:
+        The named-option parser for the private RNA-seq worker.
+    """
 
     parser = argparse.ArgumentParser(
         prog="python -m orthofinder_results.expression_analysis",
@@ -1492,7 +1685,14 @@ def build_worker_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the private expression worker and return its process status."""
+    """Run the private expression worker and return its process status.
+
+    Args:
+        argv: Named command-line options, or None to use the process arguments.
+
+    Returns:
+        Process exit status, with zero indicating success.
+    """
 
     arguments = build_worker_parser().parse_args(argv)
     logging.basicConfig(

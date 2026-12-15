@@ -64,6 +64,9 @@ def run_command(
         config: Runtime resource/timeout settings.
         stdout: Optional separate scientific stdout artifact, e.g. MAFFT FASTA.
 
+    Returns:
+        None.
+
     Raises:
         ResearchError: If the executable is absent, times out or exits unsuccessfully.
     """

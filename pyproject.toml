@@ -4,14 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "orthofinder-results"
-version = "0.13.0"
+version = "0.14.0"
 description = "Version-aware, queryable interrogation of OrthoFinder result sets"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 authors = [{name = "Peter Thorpe and collaborators"}]
 dependencies = [
-  "biopython>=1.84,<2",
+  # Use the verified macOS CPython 3.12 wheels to avoid duplicate LC_RPATH entries.
+  "biopython==1.86; sys_platform == 'darwin' and python_version == '3.12'",
+  "biopython>=1.84,<2; sys_platform != 'darwin' or python_version != '3.12'",
   "duckdb>=1.4,<2",
   "numpy>=1.26,<3",
   "pandas>=2.2,<3",
@@ -21,6 +23,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+signatures = [
+  "protein-signature-analysis[app] @ git+https://github.com/peterthorpe5/protein-signature-analysis.git@b7822f13d2b9db910a2ea95e300f33baeb614ece",
+]
 folding = [
   "torch>=2.6,<3",
   "transformers>=4.48,<5",
@@ -55,6 +60,8 @@ Issues = "https://github.com/peterthorpe5/orthofinder-results/issues"
 Changelog = "https://github.com/peterthorpe5/orthofinder-results/blob/main/CHANGELOG.md"
 
 [project.scripts]
+orthofinder-motif-conservation-app = "orthofinder_interrogation_app.launcher:motif_main"
+orthofinder-signatures = "orthofinder_interrogation_app.signatures:main"
 orthofinder-protein-workbench = "orthofinder_interrogation_app.research.cli:main"
 orthofinder-results = "orthofinder_results.cli:main"
 orthofinder-interrogation-app = "orthofinder_interrogation_app.launcher:main"
@@ -74,7 +81,7 @@ omit = ["*/__main__.py"]
 
 [tool.coverage.report]
 show_missing = true
-fail_under = 95
+fail_under = 95.01
 precision = 2
 
 [tool.pycodestyle]

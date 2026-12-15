@@ -91,6 +91,7 @@ def test_e3_wrapper_delegates_verified_publication_to_pipeline(
     environment = {
         **os.environ,
         "TMPDIR": str(node_tmp),
+        "ORTHOFINDER_SCRATCH_RESERVE_GIB": "1",
         "USER": "test_user",
         "SLURM_JOB_ID": "24680",
         "SLURM_CPUS_PER_TASK": "9",
@@ -145,6 +146,7 @@ def test_e3_wrapper_preserves_existing_publication_lock(tmp_path: Path) -> None:
     environment = {
         **os.environ,
         "TMPDIR": str(node_tmp),
+        "ORTHOFINDER_SCRATCH_RESERVE_GIB": "1",
         "USER": "test_user",
         "SLURM_JOB_ID": "24680",
         "CAPTURE_FILE": str(capture),

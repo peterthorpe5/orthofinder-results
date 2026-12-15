@@ -9,3 +9,18 @@ dist/
 *.egg-info/
 logs/
 slurm_logs/
+# Local test, build and signature campaign outputs
+.coverage.*
+coverage.json
+coverage.xml
+htmlcov/
+junit*.xml
+test-results/
+test_results/
+.tox/
+.protein_signature_cache/
+.DS_Store
+*.py[cod]
+*.log
+*.patch
+*.rej

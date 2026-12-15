@@ -208,6 +208,9 @@ def atomic_json(*, path: Path, value: object) -> None:
     Args:
         path: Destination file.
         value: JSON-serialisable value; NaN/Infinity are rejected.
+
+    Returns:
+        None.
     """
     text = json.dumps(value, ensure_ascii=True, allow_nan=False, indent=2) + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -306,6 +309,9 @@ def write_tsv(*, path: Path, rows: Sequence[Mapping[str, object]], columns: Sequ
         path: Output file.
         rows: Evidence records.
         columns: Ordered table contract.
+
+    Returns:
+        None.
     """
     with path.open(mode="w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(

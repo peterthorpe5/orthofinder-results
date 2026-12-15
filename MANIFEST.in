@@ -12,3 +12,11 @@ include submit_orthofinder_results_slurm.sh
 recursive-include docs *.md
 recursive-include examples *.tsv
 recursive-include slurm *.sbatch
+include docs/coverage.svg
+include examples/signature_demo/LICENSE
+recursive-include examples *.yaml *.faa
+recursive-include config *.md *.toml
+recursive-include scripts *.py *.slurm *.md *.sh
+recursive-include tests *.py *.md
+include frontend/*.mjs frontend/*.jsx frontend/*.json frontend/*.js frontend/*.svg
+include frontend/*.md frontend/*.sha256

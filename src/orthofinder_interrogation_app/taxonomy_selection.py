@@ -90,13 +90,21 @@ class TaxonomyGraph:
 
     @cached_property
     def node_by_id(self) -> dict[str, TaxonomyNode]:
-        """Return nodes indexed by stable authority taxon identifier."""
+        """Return nodes indexed by stable authority taxon identifier.
+
+        Returns:
+            Nodes indexed by stable authority taxon identifier.
+        """
 
         return {node.taxon_id: node for node in self.nodes}
 
     @cached_property
     def children_by_id(self) -> dict[str, tuple[str, ...]]:
-        """Return deterministically ordered direct children for every node."""
+        """Return deterministically ordered direct children for every node.
+
+        Returns:
+            Deterministically ordered direct children for every node.
+        """
 
         children: dict[str, list[str]] = defaultdict(list)
         for node in self.nodes:
@@ -118,19 +126,31 @@ class TaxonomyGraph:
 
     @cached_property
     def mapping_by_label(self) -> dict[str, InputTaxonMapping]:
-        """Return exact workflow-label mappings, including unresolved rows."""
+        """Return exact workflow-label mappings, including unresolved rows.
+
+        Returns:
+            Exact workflow-label mappings, including unresolved rows.
+        """
 
         return {row.workflow_species_label: row for row in self.input_mappings}
 
     @cached_property
     def terminal_ids(self) -> frozenset[str]:
-        """Return all reviewed taxa that are terminals in the bounded universe."""
+        """Return all reviewed taxa that are terminals in the bounded universe.
+
+        Returns:
+            All reviewed taxa that are terminals in the bounded universe.
+        """
 
         return frozenset(node.taxon_id for node in self.nodes if node.is_terminal)
 
     @cached_property
     def represented_taxon_ids(self) -> frozenset[str]:
-        """Return reviewed terminal taxa represented in the OrthoFinder input."""
+        """Return reviewed terminal taxa represented in the OrthoFinder input.
+
+        Returns:
+            Reviewed terminal taxa represented in the OrthoFinder input.
+        """
 
         represented = set(self.represented_labels)
         return frozenset(
@@ -170,7 +190,14 @@ class TaxonomyGraph:
         return frozenset(observed)
 
     def ancestors(self, *, taxon_id: str) -> tuple[str, ...]:
-        """Return root-to-self ancestors for one known node."""
+        """Return root-to-self ancestors for one known node.
+
+        Args:
+            taxon_id: NCBI identifier of the focal taxon.
+
+        Returns:
+            Root-to-self ancestors for one known node.
+        """
 
         if taxon_id not in self.node_by_id:
             raise InputValidationError(f"Unknown taxonomy identifier: {taxon_id}")
@@ -184,7 +211,15 @@ class TaxonomyGraph:
         return tuple(reversed(reversed_path))
 
     def is_descendant(self, *, taxon_id: str, ancestor_taxon_id: str) -> bool:
-        """Return whether one known node is at or below another."""
+        """Return whether one known node is at or below another.
+
+        Args:
+            taxon_id: NCBI identifier of the focal taxon.
+            ancestor_taxon_id: Ancestor taxon ID (str).
+
+        Returns:
+            True if one known node is at or below another.
+        """
 
         return ancestor_taxon_id in self.ancestors(taxon_id=taxon_id)
 
@@ -209,7 +244,11 @@ class ExpectedTaxaAuthority:
 
     @property
     def included_taxon_ids(self) -> tuple[str, ...]:
-        """Return deterministic included terminal identifiers."""
+        """Return deterministic included terminal identifiers.
+
+        Returns:
+            Deterministic included terminal identifiers.
+        """
 
         return tuple(row.taxon_id for row in self.records if row.included)
 
@@ -234,7 +273,14 @@ class SelectionSpec:
     semantics_version: str = SELECTION_SEMANTICS_VERSION
 
     def identifiers(self, *, selector_type: str) -> tuple[str, ...]:
-        """Return identifiers for one exact selector type."""
+        """Return identifiers for one exact selector type.
+
+        Args:
+            selector_type: Kind of identifier accepted by this control.
+
+        Returns:
+            Identifiers for one exact selector type.
+        """
 
         if selector_type not in PREDICATE_TYPES:
             raise InputValidationError(f"Unknown selector type: {selector_type}")
@@ -264,7 +310,11 @@ class GroupTaxonEvaluation:
     selection_manifest_id: str = ""
 
     def as_record(self) -> dict[str, Any]:
-        """Return the stable bridge/export record for this group."""
+        """Return the stable bridge/export record for this group.
+
+        Returns:
+            The stable bridge/export record for this group.
+        """
 
         return {
             "run_id": self.run_id,
@@ -415,7 +465,14 @@ def build_taxonomy_graph(*, authority: TaxonomyAuthority) -> TaxonomyGraph:
 
 
 def default_expected_taxa(*, graph: TaxonomyGraph) -> ExpectedTaxaAuthority:
-    """Use reviewed OrthoFinder input taxa as the explicit default expectation."""
+    """Use reviewed OrthoFinder input taxa as the explicit default expectation.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+
+    Returns:
+        ExpectedTaxaAuthority: Default expected taxa.
+    """
 
     records = tuple(
         ExpectedTaxon(
@@ -435,7 +492,15 @@ def default_expected_taxa(*, graph: TaxonomyGraph) -> ExpectedTaxaAuthority:
 
 
 def read_expected_taxa(*, path: Path, graph: TaxonomyGraph) -> ExpectedTaxaAuthority:
-    """Read a bounded expected-taxon TSV from a user-selected path."""
+    """Read a bounded expected-taxon TSV from a user-selected path.
+
+    Args:
+        path: Expected-taxon mapping file.
+        graph: Graph containing the nodes and edges for this selection.
+
+    Returns:
+        A bounded expected-taxon TSV from a user-selected path.
+    """
 
     source = Path(path).expanduser().resolve()
     try:
@@ -526,7 +591,14 @@ def parse_expected_taxa(
 
 
 def expected_taxa_to_tsv(*, authority: ExpectedTaxaAuthority) -> bytes:
-    """Serialise an expected-taxon authority as deterministic TSV."""
+    """Serialise an expected-taxon authority as deterministic TSV.
+
+    Args:
+        authority: Reviewed authority used for identifier resolution.
+
+    Returns:
+        An expected-taxon authority as deterministic TSV.
+    """
 
     output = io.StringIO(newline="")
     writer = csv.DictWriter(
@@ -557,7 +629,19 @@ def make_selection(
     exclude_exact: Sequence[str] = (),
     exclude_clade: Sequence[str] = (),
 ) -> SelectionSpec:
-    """Normalise selectors and reject contradictions before group evaluation."""
+    """Normalise selectors and reject contradictions before group evaluation.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        required_exact: Required exact (Sequence[str]).
+        include_clade: Include clade (Sequence[str]).
+        only_in_clade: Only in clade (Sequence[str]).
+        exclude_exact: Exclude exact (Sequence[str]).
+        exclude_clade: Exclude clade (Sequence[str]).
+
+    Returns:
+        Selectors and reject contradictions before group evaluation.
+    """
 
     supplied = {
         "REQUIRED_EXACT": required_exact,
@@ -595,7 +679,14 @@ def make_selection(
 
 
 def selection_summary(*, selection: SelectionSpec) -> tuple[str, ...]:
-    """Return synchronised plain-English statements for selected predicates."""
+    """Return synchronised plain-English statements for selected predicates.
+
+    Args:
+        selection: Current user selection within the validated authority.
+
+    Returns:
+        Synchronised plain-English statements for selected predicates.
+    """
 
     descriptions = {
         "REQUIRED_EXACT": "Require exact taxon",
@@ -614,7 +705,14 @@ def selection_summary(*, selection: SelectionSpec) -> tuple[str, ...]:
 
 
 def selection_predicate_records(*, selection: SelectionSpec) -> tuple[dict[str, Any], ...]:
-    """Return stable derived ``selection_predicates`` table rows."""
+    """Return stable derived ``selection_predicates`` table rows.
+
+    Args:
+        selection: Current user selection within the validated authority.
+
+    Returns:
+        Stable derived ``selection_predicates`` table rows.
+    """
 
     return tuple(
         {
@@ -631,7 +729,14 @@ def selection_predicate_records(*, selection: SelectionSpec) -> tuple[dict[str, 
 
 
 def input_taxon_mapping_records(*, graph: TaxonomyGraph) -> tuple[dict[str, Any], ...]:
-    """Return the complete derived input-mapping table."""
+    """Return the complete derived input-mapping table.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+
+    Returns:
+        The complete derived input-mapping table.
+    """
 
     represented = set(graph.represented_labels)
     return tuple(
@@ -675,7 +780,15 @@ def input_taxon_mapping_records(*, graph: TaxonomyGraph) -> tuple[dict[str, Any]
 def unmapped_input_records(
     *, graph: TaxonomyGraph, group_species_rows: Sequence[Mapping[str, Any]] = ()
 ) -> tuple[dict[str, Any], ...]:
-    """Return unresolved exact input labels without attaching them to the tree."""
+    """Return unresolved exact input labels without attaching them to the tree.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        group_species_rows: Group species rows (Sequence[Mapping[str, Any]]).
+
+    Returns:
+        Unresolved exact input labels without attaching them to the tree.
+    """
 
     occurrences: Counter[str] = Counter()
     for row in group_species_rows:
@@ -714,7 +827,20 @@ def evaluate_group_taxonomy(
     group_id: str,
     species_counts: Mapping[str, int],
 ) -> GroupTaxonEvaluation:
-    """Evaluate all AND-composed selectors for one immutable group composition."""
+    """Evaluate all AND-composed selectors for one immutable group composition.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        selection: Current user selection within the validated authority.
+        run_id: Exact run identifier used to scope the group keys.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+        group_id: Exact group label within this run, authority and node.
+        species_counts: Species counts (Mapping[str, int]).
+
+    Returns:
+        Selection status and evidence for this group.
+    """
 
     if not all(isinstance(value, str) for value in (run_id, group_type, hierarchy_node, group_id)):
         raise InputValidationError("Group identity fields must be text.")
@@ -777,7 +903,17 @@ def evaluate_group_rows(
     group_species_rows: Sequence[Mapping[str, Any]],
     maximum_groups: int = MAX_SELECTION_GROUPS,
 ) -> tuple[GroupTaxonEvaluation, ...]:
-    """Aggregate group/species rows and evaluate a bounded group collection."""
+    """Aggregate group/species rows and evaluate a bounded group collection.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        selection: Current user selection within the validated authority.
+        group_species_rows: Group species rows (Sequence[Mapping[str, Any]]).
+        maximum_groups: Upper bound on the number of groups to process.
+
+    Returns:
+        Selection outcomes for the supplied group records.
+    """
 
     if not isinstance(maximum_groups, int) or isinstance(maximum_groups, bool):
         raise InputValidationError("maximum_groups must be an integer.")
@@ -828,7 +964,21 @@ def _merge_node(
     authority: str,
     release: str,
 ) -> None:
-    """Add one node or reject inconsistent metadata for an observed identifier."""
+    """Add one node or reject inconsistent metadata for an observed identifier.
+
+    Args:
+        nodes: Nodes (dict[str, dict[str, Any]]).
+        taxon_id: NCBI identifier of the focal taxon.
+        name: Name (str).
+        rank: Rank (str).
+        parent_taxon_id: NCBI identifier of the immediate ancestor.
+        depth: Depth (int).
+        authority: Reviewed authority used for identifier resolution.
+        release: Version label of the underlying data release.
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     if not taxon_id or not name or not rank or depth < 0:
         raise InputValidationError("Taxonomy node identifiers, names and ranks are required.")
@@ -859,7 +1009,15 @@ def _merge_node(
 
 
 def _mapping_record(*, label: str, record: TaxonomyRecord | None) -> InputTaxonMapping:
-    """Convert one supplied or missing taxonomy decision to its derived record."""
+    """Convert one supplied or missing taxonomy decision to its derived record.
+
+    Args:
+        label: Label (str).
+        record: Individual record to process in this step.
+
+    Returns:
+        InputTaxonMapping: Mapping record.
+    """
 
     if record is None:
         return InputTaxonMapping(
@@ -903,7 +1061,14 @@ def _mapping_record(*, label: str, record: TaxonomyRecord | None) -> InputTaxonM
 
 
 def _normalise_taxon_id(*, value: object) -> str:
-    """Return one safe numeric or authority-qualified taxon identifier."""
+    """Return one safe numeric or authority-qualified taxon identifier.
+
+    Args:
+        value: Value (object).
+
+    Returns:
+        One safe numeric or authority-qualified taxon identifier.
+    """
 
     if not isinstance(value, str):
         raise InputValidationError("Taxonomy identifiers must be text.")
@@ -916,7 +1081,14 @@ def _normalise_taxon_id(*, value: object) -> str:
 
 
 def _normalise_identifiers(*, values: Sequence[str]) -> tuple[str, ...]:
-    """Validate selector identifiers while preserving deliberate input order."""
+    """Validate selector identifiers while preserving deliberate input order.
+
+    Args:
+        values: Values (Sequence[str]).
+
+    Returns:
+        Validated identifiers preserving selection order.
+    """
 
     if isinstance(values, (str, bytes)):
         raise InputValidationError("Taxonomy selectors must be a sequence of identifiers.")
@@ -929,7 +1101,15 @@ def _normalise_identifiers(*, values: Sequence[str]) -> tuple[str, ...]:
 def _validate_selection_contradictions(
     *, graph: TaxonomyGraph, selection: SelectionSpec
 ) -> None:
-    """Reject impossible AND-composed predicates before any group query."""
+    """Reject impossible AND-composed predicates before any group query.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        selection: Current user selection within the validated authority.
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     required = set(selection.identifiers(selector_type="REQUIRED_EXACT"))
     include = set(selection.identifiers(selector_type="INCLUDE_CLADE"))
@@ -988,7 +1168,15 @@ def _validate_selection_contradictions(
 
 
 def _only_intersection(*, graph: TaxonomyGraph, only_taxon_ids: Iterable[str]) -> set[str]:
-    """Return terminal intersection for zero or more only-in clades."""
+    """Return terminal intersection for zero or more only-in clades.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        only_taxon_ids: Only taxon IDs (Iterable[str]).
+
+    Returns:
+        Terminal intersection for zero or more only-in clades.
+    """
 
     identifiers = tuple(sorted(only_taxon_ids))
     if not identifiers:
@@ -1011,7 +1199,18 @@ def _predicate_matches_group(
     has_unmapped: bool,
     selection: SelectionSpec,
 ) -> bool:
-    """Evaluate one selector without changing its documented meaning."""
+    """Evaluate one selector without changing its documented meaning.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        predicate: Predicate (SelectionPredicate).
+        present_taxa: Present taxa (frozenset[str]).
+        has_unmapped: Has unmapped (bool).
+        selection: Current user selection within the validated authority.
+
+    Returns:
+        True if the group satisfies the selected taxonomic condition.
+    """
 
     if predicate.selector_type == "REQUIRED_EXACT":
         return predicate.taxon_id in present_taxa
@@ -1032,7 +1231,15 @@ def _predicate_matches_group(
 
 
 def _predicate_failure(*, predicate: SelectionPredicate, has_unmapped: bool) -> str:
-    """Return one deterministic, user-facing predicate failure reason."""
+    """Return one deterministic, user-facing predicate failure reason.
+
+    Args:
+        predicate: Predicate (SelectionPredicate).
+        has_unmapped: Has unmapped (bool).
+
+    Returns:
+        One deterministic, user-facing predicate failure reason.
+    """
 
     descriptions = {
         "REQUIRED_EXACT": "required exact taxon is absent from the group",
@@ -1054,7 +1261,16 @@ def _predicate_failure(*, predicate: SelectionPredicate, has_unmapped: bool) -> 
 def _outside_scope_taxa(
     *, graph: TaxonomyGraph, selection: SelectionSpec, present_taxa: frozenset[str]
 ) -> frozenset[str]:
-    """Return mapped group taxa outside the active include/only display scope."""
+    """Return mapped group taxa outside the active include/only display scope.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        selection: Current user selection within the validated authority.
+        present_taxa: Present taxa (frozenset[str]).
+
+    Returns:
+        Mapped group taxa outside the active include/only display scope.
+    """
 
     include_ids = selection.identifiers(selector_type="INCLUDE_CLADE")
     only_ids = selection.identifiers(selector_type="ONLY_IN_CLADE")
@@ -1070,7 +1286,15 @@ def _outside_scope_taxa(
 
 
 def _positive_count(*, value: object, allow_zero: bool = False) -> int:
-    """Parse one integer group count with explicit lower bound."""
+    """Parse one integer group count with explicit lower bound.
+
+    Args:
+        value: Value (object).
+        allow_zero: Allow zero (bool).
+
+    Returns:
+        One integer group count with explicit lower bound.
+    """
 
     if not isinstance(value, int) or isinstance(value, bool):
         raise InputValidationError("Group species-member counts must be integers.")
@@ -1083,7 +1307,15 @@ def _positive_count(*, value: object, allow_zero: bool = False) -> int:
 
 
 def _parse_boolean(*, value: str, line_number: int) -> bool:
-    """Parse one explicit expected-universe Boolean value."""
+    """Parse one explicit expected-universe Boolean value.
+
+    Args:
+        value: Value (str).
+        line_number: One-based source line for diagnostics.
+
+    Returns:
+        One explicit expected-universe Boolean value.
+    """
 
     normalised = value.casefold()
     if normalised in {"true", "yes", "1", "included"}:

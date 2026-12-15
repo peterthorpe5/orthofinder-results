@@ -55,6 +55,9 @@ def render_cluster_comparison(
         resource: Validated immutable resource identity.
         service: Read-only DuckDB query service.
         cache_dir: Persistent sidecar cache outside the completed resource.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
 
     st.header("Compare clusters")
@@ -278,7 +281,14 @@ def _comparison_summaries(
 
 
 def _display_comparison_summary_row(*, row: dict[str, Any]) -> dict[str, Any]:
-    """Return readable comparison fields for display and paired downloads."""
+    """Return readable comparison fields for display and paired downloads.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Readable comparison fields for display and paired downloads.
+    """
 
     return {
         "Cluster": row["label"],
@@ -299,7 +309,14 @@ def _display_comparison_summary_row(*, row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _column_config(*, descriptions: dict[str, str]) -> dict[str, Any]:
-    """Return Streamlit column definitions with hoverable help descriptions."""
+    """Return Streamlit column definitions with hoverable help descriptions.
+
+    Args:
+        descriptions: Help text keyed by displayed column name.
+
+    Returns:
+        Streamlit column definitions with hoverable help descriptions.
+    """
 
     return {
         label: st.column_config.Column(label=label, help=description)

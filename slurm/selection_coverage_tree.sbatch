@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+if command -v sha256sum >/dev/null 2>&1; then
+    SHA256=(sha256sum)
+elif command -v shasum >/dev/null 2>&1; then
+    SHA256=(shasum -a 256)
+else
+    echo "ERROR: install sha256sum or shasum to verify the publication." >&2
+    exit 2
+fi
+
 usage() {
     echo "Usage: $0 PACKAGE_ROOT CONDA_ENV RESOURCE_DIR TAXONOMY_MAP EXPECTED_OR_DASH FOCUS_OR_DASH PERSISTENT_OUTPUT [coverage options]" >&2
 }
@@ -127,7 +136,7 @@ LOCAL_OUTPUT="$JOB_WORK_DIR/selection_coverage_output"
     echo "ERROR: completed local output lacks checksums.sha256." >&2
     exit 2
 }
-(cd "$LOCAL_OUTPUT" && sha256sum --check checksums.sha256)
+(cd "$LOCAL_OUTPUT" && "${SHA256[@]}" -c checksums.sha256)
 
 mkdir -p -- "$OUTPUT_PARENT"
 PERSISTENT_INCOMING="$OUTPUT_PARENT/.${OUTPUT_NAME}.incoming.${JOB_ID}"
@@ -138,7 +147,7 @@ PERSISTENT_INCOMING="$OUTPUT_PARENT/.${OUTPUT_NAME}.incoming.${JOB_ID}"
 mkdir -m 700 -- "$PERSISTENT_INCOMING"
 echo "Copying verified result to persistent incoming path: $PERSISTENT_INCOMING"
 rsync -a -- "$LOCAL_OUTPUT/" "$PERSISTENT_INCOMING/"
-(cd "$PERSISTENT_INCOMING" && sha256sum --check checksums.sha256)
+(cd "$PERSISTENT_INCOMING" && "${SHA256[@]}" -c checksums.sha256)
 PUBLISH_LOCK_CANDIDATE="$OUTPUT_PARENT/.${OUTPUT_NAME}.publish.lock"
 mkdir -- "$PUBLISH_LOCK_CANDIDATE" || {
     echo "ERROR: another publication holds the output lock: $PUBLISH_LOCK_CANDIDATE" >&2

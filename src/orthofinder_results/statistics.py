@@ -56,6 +56,9 @@ class GroupAccumulator:
         Args:
             species_label: Exact OrthoFinder species column.
 
+        Returns:
+            None.
+
         Raises:
             ValueError: If the species label is empty.
         """
@@ -127,6 +130,9 @@ def update_accumulators(
     Args:
         accumulators: Mutable group-state mapping.
         membership: Membership record produced by :func:`iter_memberships`.
+
+    Returns:
+        None. The operation completes in place.
 
     Raises:
         ValueError: If a repeated group has inconsistent metadata.

@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+if command -v sha256sum >/dev/null 2>&1; then
+    SHA256=(sha256sum)
+elif command -v shasum >/dev/null 2>&1; then
+    SHA256=(shasum -a 256)
+else
+    echo "ERROR: install sha256sum or shasum to verify the publication." >&2
+    exit 2
+fi
+
 usage() {
     echo "Usage: $0 PACKAGE_ROOT CONDA_ENV RESULTS_DIR FOCUS_OR_DASH RUN_ID PERSISTENT_OUTPUT [safe analysis options]" >&2
 }
@@ -88,7 +97,12 @@ echo "Node-local work directory: $JOB_WORK_DIR"
 
 SOURCE_KB=$(du -sk -- "$RESULTS_SOURCE" | awk '{print $1}')
 AVAILABLE_KB=$(df -Pk "$TMPDIR" | awk 'NR == 2 {print $4}')
-RESERVE_KB=$((10 * 1024 * 1024))
+SCRATCH_RESERVE_GIB=${ORTHOFINDER_SCRATCH_RESERVE_GIB:-10}
+[[ "$SCRATCH_RESERVE_GIB" =~ ^[1-9][0-9]{0,5}$ ]] || {
+    echo "ERROR: ORTHOFINDER_SCRATCH_RESERVE_GIB must be a positive integer (1–999999)." >&2
+    exit 2
+}
+RESERVE_KB=$((SCRATCH_RESERVE_GIB * 1024 * 1024))
 REQUIRED_KB=$((SOURCE_KB + RESERVE_KB))
 [[ "$AVAILABLE_KB" -ge "$REQUIRED_KB" ]] || {
     echo "ERROR: scheduler TMPDIR has ${AVAILABLE_KB} KiB free; source staging plus the required analysis reserve needs at least ${REQUIRED_KB} KiB." >&2
@@ -170,7 +184,7 @@ PUBLISH_LOCK=""
 echo "Validated completed E3 precursor resource: $PERSISTENT_OUTPUT"
 echo "Primary cluster table: $PERSISTENT_OUTPUT/tables/e3_cluster_results.tsv.gz"
 echo "Pairwise distance table: $PERSISTENT_OUTPUT/tables/pairwise_distances.tsv.gz"
-sha256sum \
+"${SHA256[@]}" \
     "$PERSISTENT_OUTPUT/tables/e3_cluster_results.tsv.gz" \
     "$PERSISTENT_OUTPUT/tables/pairwise_distances.tsv.gz" \
     "$PERSISTENT_OUTPUT/run_manifest.json"

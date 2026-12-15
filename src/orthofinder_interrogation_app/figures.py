@@ -1023,7 +1023,14 @@ def benchmark_individual_figure(
 
 
 def _stable_species_colour(*, species: str) -> str:
-    """Return a deterministic HSL colour derived from an exact species label."""
+    """Return a deterministic HSL colour derived from an exact species label.
+
+    Args:
+        species: Species labels in the current analysis.
+
+    Returns:
+        A deterministic HSL colour derived from an exact species label.
+    """
 
     digest = hashlib.sha256(species.encode("utf-8")).digest()
     hue = int.from_bytes(digest[:4], "big") / (2**32) * 360
@@ -1033,7 +1040,14 @@ def _stable_species_colour(*, species: str) -> str:
 
 
 def _series_colour(*, index: int) -> str:
-    """Return a high-contrast deterministic colour for a comparison series."""
+    """Return a high-contrast deterministic colour for a comparison series.
+
+    Args:
+        index: Index (int).
+
+    Returns:
+        A high-contrast deterministic colour for a comparison series.
+    """
 
     palette = (
         "#2c7fb8",
@@ -1080,7 +1094,15 @@ def linked_member_ids(
 
 
 def pcoa_figure(*, entry: Mapping[str, Any], selected_members: Iterable[str] = ()) -> go.Figure:
-    """Build a distance-PCoA scatter plot with linked selection highlighting."""
+    """Build a distance-PCoA scatter plot with linked selection highlighting.
+
+    Args:
+        entry: Individual record to process in this step.
+        selected_members: Selected members (Iterable[str]).
+
+    Returns:
+        A distance-PCoA scatter plot with linked selection highlighting.
+    """
 
     nodes = _visual_nodes(entry=entry)
     selected = {str(value) for value in selected_members}
@@ -1134,7 +1156,14 @@ def pcoa_figure(*, entry: Mapping[str, Any], selected_members: Iterable[str] = (
 
 
 def shepard_figure(*, entry: Mapping[str, Any]) -> go.Figure:
-    """Build a Shepard plot comparing exact and projected pair distances."""
+    """Build a Shepard plot comparing exact and projected pair distances.
+
+    Args:
+        entry: Individual record to process in this step.
+
+    Returns:
+        A Shepard plot comparing exact and projected pair distances.
+    """
 
     projection = _mapping(entry.get("distanceProjection"), label="distance projection")
     raw_points = projection.get("shepard_points")
@@ -1189,7 +1218,16 @@ def phylogram_figure(
     selected_members: Iterable[str] = (),
     show_all_labels: bool = False,
 ) -> go.Figure:
-    """Build a rectangular branch-length phylogram from a pruned resolved tree."""
+    """Build a rectangular branch-length phylogram from a pruned resolved tree.
+
+    Args:
+        entry: Individual record to process in this step.
+        selected_members: Selected members (Iterable[str]).
+        show_all_labels: Whether to draw even the non-selected labels.
+
+    Returns:
+        A rectangular branch-length phylogram from a pruned resolved tree.
+    """
 
     tree = _mapping(entry.get("phylogram"), label="phylogram")
     status = str(tree.get("status", ""))
@@ -1278,7 +1316,15 @@ def phylogram_figure(
 def distance_matrix_figure(
     *, entry: Mapping[str, Any], selected_members: Sequence[str] = ()
 ) -> go.Figure:
-    """Build an exact symmetric heatmap, optionally restricted to linked members."""
+    """Build an exact symmetric heatmap, optionally restricted to linked members.
+
+    Args:
+        entry: Individual record to process in this step.
+        selected_members: Selected members (Sequence[str]).
+
+    Returns:
+        An exact symmetric heatmap, optionally restricted to linked members.
+    """
 
     labels, matrix = distance_matrix_array(entry=entry)
     selected = tuple(dict.fromkeys(str(value) for value in selected_members))
@@ -1314,7 +1360,14 @@ def distance_matrix_figure(
 
 
 def distance_matrix_array(*, entry: Mapping[str, Any]) -> tuple[tuple[str, ...], np.ndarray]:
-    """Reconstruct the exact symmetric matrix from its upper-triangle payload."""
+    """Reconstruct the exact symmetric matrix from its upper-triangle payload.
+
+    Args:
+        entry: Individual record to process in this step.
+
+    Returns:
+        Ordered member labels and the corresponding distance matrix.
+    """
 
     payload = _mapping(entry.get("distanceMatrix"), label="distance matrix")
     if payload.get("status") != "EXACT_COMPLETE_DISPLAYED_MATRIX":
@@ -1352,7 +1405,16 @@ def nearest_neighbour_figure(
     selected_members: Iterable[str] = (),
     include_connectors: bool = False,
 ) -> go.Figure:
-    """Build a deterministic force layout for nearest-neighbour topology."""
+    """Build a deterministic force layout for nearest-neighbour topology.
+
+    Args:
+        entry: Individual record to process in this step.
+        selected_members: Selected members (Iterable[str]).
+        include_connectors: Whether to include edges joining disconnected components.
+
+    Returns:
+        A deterministic force layout for nearest-neighbour topology.
+    """
 
     nodes = _visual_nodes(entry=entry)
     raw_edges = entry.get("edges")
@@ -1445,7 +1507,14 @@ def nearest_neighbour_figure(
 
 
 def _member_species(*, entry: Mapping[str, Any]) -> dict[str, str]:
-    """Return exact displayed member-to-species mappings."""
+    """Return exact displayed member-to-species mappings.
+
+    Args:
+        entry: Individual record to process in this step.
+
+    Returns:
+        Exact displayed member-to-species mappings.
+    """
 
     raw_members = entry.get("members")
     if not isinstance(raw_members, list):
@@ -1462,7 +1531,14 @@ def _member_species(*, entry: Mapping[str, Any]) -> dict[str, str]:
 
 
 def _visual_nodes(*, entry: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Return validated displayed nodes with finite PCoA coordinates."""
+    """Return validated displayed nodes with finite PCoA coordinates.
+
+    Args:
+        entry: Individual record to process in this step.
+
+    Returns:
+        Validated displayed nodes with finite PCoA coordinates.
+    """
 
     raw_nodes = entry.get("nodes")
     if not isinstance(raw_nodes, list):
@@ -1485,7 +1561,15 @@ def _visual_nodes(*, entry: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 def _mapping(value: object, *, label: str) -> Mapping[str, Any]:
-    """Return a mapping or raise a user-facing payload error."""
+    """Return a mapping or raise a user-facing payload error.
+
+    Args:
+        value: Value (object).
+        label: Label (str).
+
+    Returns:
+        A mapping or raise a user-facing payload error.
+    """
 
     if not isinstance(value, Mapping):
         raise InputValidationError(f"The visual entry lacks a valid {label} record.")
@@ -1493,7 +1577,15 @@ def _mapping(value: object, *, label: str) -> Mapping[str, Any]:
 
 
 def _tree_line_trace(*, x: Sequence[float | None], y: Sequence[float | None]) -> go.Scattergl:
-    """Return one non-interactive phylogram line trace."""
+    """Return one non-interactive phylogram line trace.
+
+    Args:
+        x: X (Sequence[float | None]).
+        y: Y (Sequence[float | None]).
+
+    Returns:
+        One non-interactive phylogram line trace.
+    """
 
     return go.Scattergl(
         x=x,
@@ -1506,7 +1598,14 @@ def _tree_line_trace(*, x: Sequence[float | None], y: Sequence[float | None]) ->
 
 
 def _safe_colour(value: object) -> str:
-    """Return a bounded CSS colour token from the trusted report palette."""
+    """Return a bounded CSS colour token from the trusted report palette.
+
+    Args:
+        value: Value (object).
+
+    Returns:
+        A bounded CSS colour token from the trusted report palette.
+    """
 
     colour = str(value or _DEFAULT_COLOUR)
     if len(colour) > 64 or any(character in colour for character in "<>;{}"):
@@ -1515,6 +1614,14 @@ def _safe_colour(value: object) -> str:
 
 
 def _is_active(*, member_id: str, selected: set[str]) -> bool:
-    """Treat every member as active until a linked selection is present."""
+    """Treat every member as active until a linked selection is present.
+
+    Args:
+        member_id: Protein identifier within its OrthoFinder species.
+        selected: Selected (set[str]).
+
+    Returns:
+        True when the selection imposes a restriction.
+    """
 
     return not selected or member_id in selected

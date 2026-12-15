@@ -6,9 +6,14 @@ its seed/sequence identifiers, associated names, categories, organisms,
 review states and source metadata. Its SHA-256 checksum is
 `10945b7cae2212f3bc425bd80a37481c96f3194742724bdabe41c0148e73db52`.
 
-`default_e3_focus_proteins.tsv.gz` is retained as the previous broader
-43,066-record authority for reproducibility, but it is no longer selected by
-default.
+The superseded 43,066-record list is archived in Git. To reproduce legacy analyses,
+restore a copy outside this checkout and check the SHA-256 digest
+`9e5ba99e751651be37e9abbaee445ef931e414c0c0ea3f70d7553eeecebcf8f7`:
+
+```bash
+git show aa3c4bcc8cc75e96b9d4d54c2d57ff800d007775:src/orthofinder_interrogation_app/data/default_e3_focus_proteins.tsv.gz > "$HOME/legacy_e3.tsv.gz"
+shasum -a 256 "$HOME/legacy_e3.tsv.gz"
+```
 
 The generic OrthoFinder engine does not classify proteins as E3 ligases. It only
 maps exact identifiers from the selected focus authority to the immutable

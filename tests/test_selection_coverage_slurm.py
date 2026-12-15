@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 from pathlib import Path
@@ -12,6 +13,7 @@ def _write_fake_package(*, root: Path) -> Path:
 
     root.mkdir()
     runner = root / "run_orthofinder_results.sh"
+    checksum = hashlib.sha256(b"fixture\n").hexdigest()
     runner.write_text(
         "#!/usr/bin/env bash\n"
         "set -euo pipefail\n"
@@ -23,7 +25,7 @@ def _write_fake_package(*, root: Path) -> Path:
         '[[ -n "$output" ]]\n'
         'mkdir "$output"\n'
         "printf 'fixture\\n' > \"$output/result.tsv\"\n"
-        '(cd "$output" && sha256sum result.tsv > checksums.sha256)\n',
+        f'echo "{checksum}  result.tsv" > "$output/checksums.sha256"\n',
         encoding="utf-8",
     )
     runner.chmod(0o755)

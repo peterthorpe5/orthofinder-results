@@ -163,7 +163,7 @@ def selected_group_fasta(
         raise ResearchError(
             "Protein sequences are unavailable. Configure --terminal-motif-parquet or upload FASTA."
         )
-    source = validate_sequence_sidecar(path=sidecar) if sidecar else None
+    source = _workbench_sidecar(path=sidecar) if sidecar else None
     try:
         with connect_read_only(database_path=service.resource.database_path) as connection:
             connection.register(
@@ -194,3 +194,25 @@ def selected_group_fasta(
             raise ResearchError("Selected FASTA exceeds the web limit; use the large-file CLI")
         records.append(record)
     return "".join(records)
+
+
+def _workbench_sidecar(*, path: Path) -> Path:
+    """Translate sequence validation failures to the workbench error contract.
+
+    Args:
+        path: Parquet file selected for the complete family transfer.
+
+    Returns:
+        Verified absolute path to the sequence authority.
+
+    Raises:
+        ResearchError: The sidecar is unreadable or lacks unique sequence keys.
+    """
+    from orthofinder_results.errors import InputValidationError
+
+    try:
+        return validate_sequence_sidecar(path=path)
+    except InputValidationError as error:
+        raise ResearchError(
+            f"Missing or duplicated sequence evidence, or invalid sidecar: {error}"
+        ) from error

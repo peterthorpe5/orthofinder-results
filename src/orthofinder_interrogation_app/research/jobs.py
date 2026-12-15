@@ -231,6 +231,9 @@ def finish_job(*, workspace: Path, job_id: str, error: str | None = None) -> Non
         job_id: Running job identifier.
         error: Sanitised diagnostic, or None for success.
 
+    Returns:
+        None.
+
     Raises:
         ResearchError: If the job is not currently running.
     """
@@ -252,6 +255,9 @@ def cancel_job(*, workspace: Path, job_id: str) -> None:
     Args:
         workspace: Job workspace.
         job_id: Queued job identifier.
+
+    Returns:
+        None.
 
     Raises:
         ResearchError: If the job has already started or does not exist.

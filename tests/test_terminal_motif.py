@@ -27,10 +27,10 @@ from orthofinder_interrogation_app.terminal_motif import (
 )
 from orthofinder_interrogation_app.terminal_motif_cli import build_sequence_sidecar, main
 from orthofinder_interrogation_app.terminal_motif_page import (
-    _apply_taxonomy_filters,
     _display_member,
     _display_summary,
     _filter_member_rows,
+    _lineage_filters,
     _load_taxonomy,
     _members_to_fasta,
     _motif_figure,
@@ -349,54 +349,14 @@ def test_taxonomic_hog_filter_uses_reviewed_descendants() -> None:
         ),
         expected_species=("Arabidopsis", "Rice", "Human"),
     )
-    rows = (
-        {
-            "group_id": "N0.HOG1",
-            "represented_species": "Arabidopsis; Human; Rice",
-            "matching_species": "Arabidopsis; Human",
-            "analysis_assessed_species": "Arabidopsis; Rice",
-            "analysis_matching_species": "Arabidopsis",
-        },
+    required, excluded = _lineage_filters(
+        authority=authority, required_taxon_ids=(9605,), excluded_taxon_ids=(4447,)
     )
-    filtered = _apply_taxonomy_filters(
-        rows=rows,
-        authority=authority,
-        minimum_lineage_fraction=0.5,
-        required_taxon_ids=(9605,),
-        excluded_taxon_ids=(),
-    )
-    assert filtered[0]["analysis_species_match_fraction"] == 0.5
-    assert not _apply_taxonomy_filters(
-        rows=rows,
-        authority=authority,
-        minimum_lineage_fraction=0.8,
-        required_taxon_ids=(),
-        excluded_taxon_ids=(),
-    )
-    assert not _apply_taxonomy_filters(
-        rows=rows,
-        authority=authority,
-        minimum_lineage_fraction=0.0,
-        required_taxon_ids=(),
-        excluded_taxon_ids=(9605,),
-    )
-    assert (
-        _apply_taxonomy_filters(
-            rows=rows,
-            authority=None,
-            minimum_lineage_fraction=0.0,
-            required_taxon_ids=(),
-            excluded_taxon_ids=(),
-        )
-        == ({**rows[0], "analysis_species_match_fraction": 0.5},)
-    )
-    assert not _apply_taxonomy_filters(
-        rows=rows,
-        authority=authority,
-        minimum_lineage_fraction=0.0,
-        required_taxon_ids=(4447,),
-        excluded_taxon_ids=(),
-    )
+    assert required == (("Human",),)
+    assert excluded == ("Rice",)
+    assert _lineage_filters(
+        authority=None, required_taxon_ids=(), excluded_taxon_ids=()
+    ) == ((), ())
 
     distribution = _species_distribution(
         rows=(

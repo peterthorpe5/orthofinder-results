@@ -57,6 +57,9 @@ def navigate_research(
         job_id: Optional job to focus in Jobs.
         input_route: Optional completed-job or upload input route.
 
+    Returns:
+        None.
+
     Raises:
         ResearchError: If a destination or paired source is invalid.
     """
@@ -107,6 +110,9 @@ def render_next_action(*, label: str, key: str, primary: bool = False, **destina
         key: Unique button identity.
         primary: Emphasise the recommended entry point.
         **destination: Named navigation arguments.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
     st.button(
         label,
@@ -123,6 +129,9 @@ def render_page_guidance(*, section: str) -> None:
 
     Args:
         section: Page with a registered guide.
+
+    Returns:
+        None.
     """
     title, aim, instructions = PAGE_GUIDES[section]
     st.subheader(title)
@@ -137,6 +146,9 @@ def render_start(*, config: ResearchConfig, connection: object | None) -> None:
     Args:
         config: Current workspace profile.
         connection: Optional source-project adapter connection.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
     st.subheader("Start with one protein family")
     st.write(
@@ -246,6 +258,9 @@ def render_help(*, connection: object | None) -> None:
 
     Args:
         connection: Optional adapter; controls inclusion of OrthoFinder-specific instructions.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
     st.subheader("Help & glossary")
     st.write(
@@ -435,6 +450,9 @@ def queue_action(
         operation: Validated analysis type.
         parameters: Scientific controls from the visible form.
         fasta: Optional uploaded protein FASTA.
+
+    Returns:
+        None.
     """
     job_id = submit_job(
         workspace=config.workspace, operation=operation, parameters=parameters, fasta=fasta
@@ -458,6 +476,9 @@ def render_deepclust_import(*, config: ResearchConfig) -> None:
 
     Args:
         config: Research workspace and sequence bounds.
+
+    Returns:
+        None.
     """
     st.write(
         "Import a selected cluster exported by drostlab/deepclust_dataretrieval with "
@@ -536,6 +557,9 @@ def render_discovery(*, config: ResearchConfig, connection: object | None = None
     Args:
         config: DeepClust source profile.
         connection: Optional source-project context; absent in generic mode.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
     render_page_guidance(section="Discover")
     modes = [
@@ -820,6 +844,9 @@ def render_analysis(*, config: ResearchConfig) -> None:
 
     Args:
         config: Tool and workspace profile.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
     render_page_guidance(section="Family analysis")
     task = st.radio(
@@ -991,6 +1018,9 @@ def render_alignments(*, config: ResearchConfig) -> None:
 
     Args:
         config: Alignment workspace and Auspice URL.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
     render_page_guidance(section="Alignments and trees")
     completed = completed_manifests(config=config, operation="align")
@@ -1138,6 +1168,9 @@ def render_models(*, config: ResearchConfig) -> None:
 
     Args:
         config: Trusted model providers and workspace.
+
+    Returns:
+        None.
     """
     render_page_guidance(section="Models")
     source, fasta = render_input(config=config, key="fold")
@@ -1305,6 +1338,9 @@ def render_annotations(*, config: ResearchConfig) -> None:
 
     Args:
         config: Annotation tools, databases and optional EBI contact.
+
+    Returns:
+        None.
     """
     render_page_guidance(section="Annotations")
     source, fasta = render_input(config=config, key="annotate")
@@ -1438,6 +1474,9 @@ def render_jobs(*, config: ResearchConfig) -> None:
 
     Args:
         config: Writable research workspace.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
     render_page_guidance(section="Jobs")
     if st.button(
@@ -1601,6 +1640,9 @@ def render_research_workbench(*, input_selector: Callable[..., None] | None = No
 
     Args:
         input_selector: Optional OrthoFinder resource-aware group input page.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
     st.header("Protein research workbench")
     st.write(
@@ -1652,6 +1694,9 @@ def render_research_table(*, frame: pd.DataFrame, key: str) -> None:
     Args:
         frame: Exact table preview; full large artifacts remain available under Jobs.
         key: Stable distinct widget namespace and filename stem.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
     if not len(frame.columns):
         st.info("No research records are available yet.")
@@ -1671,6 +1716,9 @@ def render_setup(*, config: ResearchConfig) -> None:
 
     Args:
         config: Current operator profile.
+
+    Returns:
+        None.
     """
     from .cli import installation_status
 

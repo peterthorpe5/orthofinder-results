@@ -120,7 +120,20 @@ def _candidate_row(
     source_date: str,
     source_version: str,
 ) -> dict[str, object]:
-    """Return one pending, ambiguous or unmapped candidate record."""
+    """Return one pending, ambiguous or unmapped candidate record.
+
+    Args:
+        label: Label (str).
+        source_name: Source name (str).
+        matches: Matches (dict[int, set[str]]).
+        lineages: Lineages (dict[int, tuple[int, ...]]).
+        scientific_names: Scientific names (dict[int, str]).
+        source_date: Date associated with the authority release.
+        source_version: Source version (str).
+
+    Returns:
+        One pending, ambiguous or unmapped candidate record.
+    """
 
     row: dict[str, object] = {column: "" for column in TAXONOMY_COLUMNS}
     row.update(
@@ -188,7 +201,15 @@ def _candidate_row(
 
 
 def _required_taxdump_file(*, root: Path, name: str) -> Path:
-    """Return one non-empty extracted NCBI taxdump authority file."""
+    """Return one non-empty extracted NCBI taxdump authority file.
+
+    Args:
+        root: Root (Path).
+        name: Name (str).
+
+    Returns:
+        One non-empty extracted NCBI taxdump authority file.
+    """
 
     path = root / name
     if not path.is_file() or path.stat().st_size == 0:
@@ -197,7 +218,14 @@ def _required_taxdump_file(*, root: Path, name: str) -> Path:
 
 
 def _iter_names(*, path: Path) -> Iterator[tuple[int, str, str]]:
-    """Yield taxon ID, name text and name class from NCBI names.dmp."""
+    """Yield taxon ID, name text and name class from NCBI names.dmp.
+
+    Args:
+        path: NCBI names.dmp file.
+
+    Yields:
+        Taxon ID, name text and name class from NCBI names.dmp.
+    """
 
     try:
         with path.open(mode="r", encoding="utf-8", errors="strict") as handle:
@@ -223,7 +251,14 @@ def _iter_names(*, path: Path) -> Iterator[tuple[int, str, str]]:
 
 
 def _read_parent_map(*, path: Path) -> dict[int, int]:
-    """Read the complete NCBI node-parent authority with duplicate checks."""
+    """Read the complete NCBI node-parent authority with duplicate checks.
+
+    Args:
+        path: Source of the child-to-parent taxon mapping.
+
+    Returns:
+        The complete NCBI node-parent authority with duplicate checks.
+    """
 
     parents: dict[int, int] = {}
     try:
@@ -257,7 +292,15 @@ def _read_parent_map(*, path: Path) -> dict[int, int]:
 
 
 def _lineage_ids(*, taxon_id: int, parent_by_id: dict[int, int]) -> tuple[int, ...]:
-    """Return root-to-parent lineage IDs for one candidate taxon."""
+    """Return root-to-parent lineage IDs for one candidate taxon.
+
+    Args:
+        taxon_id: NCBI identifier of the focal taxon.
+        parent_by_id: Parent by ID (dict[int, int]).
+
+    Returns:
+        Root-to-parent lineage IDs for one candidate taxon.
+    """
 
     if taxon_id not in parent_by_id:
         raise InputValidationError(f"NCBI nodes.dmp lacks candidate taxon {taxon_id}.")
@@ -283,7 +326,15 @@ def _lineage_ids(*, taxon_id: int, parent_by_id: dict[int, int]) -> tuple[int, .
 def _read_scientific_names(
     *, path: Path, required_taxon_ids: set[int]
 ) -> dict[int, str]:
-    """Return exact scientific names only for candidate and lineage taxa."""
+    """Return exact scientific names only for candidate and lineage taxa.
+
+    Args:
+        path: Taxonomy file supplying scientific names.
+        required_taxon_ids: Clades that must each contain a matching descendant.
+
+    Returns:
+        Exact scientific names only for candidate and lineage taxa.
+    """
 
     names: dict[int, str] = {}
     if not required_taxon_ids:
@@ -299,26 +350,54 @@ def _read_scientific_names(
 
 
 def _source_species_name(*, label: str) -> str:
-    """Convert common underscore separators without changing other label content."""
+    """Convert common underscore separators without changing other label content.
+
+    Args:
+        label: Label (str).
+
+    Returns:
+        Source name corresponding to the supplied workflow label.
+    """
 
     return " ".join(label.replace("_", " ").split())
 
 
 def _normalise_name(*, value: str) -> str:
-    """Return case-insensitive whitespace-normalised exact-match text."""
+    """Return case-insensitive whitespace-normalised exact-match text.
+
+    Args:
+        value: Value (str).
+
+    Returns:
+        Case-insensitive whitespace-normalised exact-match text.
+    """
 
     return " ".join(value.split()).casefold()
 
 
 def _dmp_fields(*, line: str) -> tuple[str, ...]:
-    """Split one pipe-delimited NCBI taxdump line without interpreting escapes."""
+    """Split one pipe-delimited NCBI taxdump line without interpreting escapes.
+
+    Args:
+        line: Line (str).
+
+    Returns:
+        Ordered fields with the NCBI dump delimiters removed.
+    """
 
     fields = tuple(field.strip() for field in line.rstrip("\r\n").split("|"))
     return fields[:-1] if fields and not fields[-1] else fields
 
 
 def _serialise_rows(*, rows: list[dict[str, object]]) -> bytes:
-    """Serialise complete candidate rows as deterministic UTF-8 TSV bytes."""
+    """Serialise complete candidate rows as deterministic UTF-8 TSV bytes.
+
+    Args:
+        rows: Records to process in the supplied order.
+
+    Returns:
+        Complete candidate rows as deterministic UTF-8 TSV bytes.
+    """
 
     output = io.StringIO(newline="")
     writer = csv.DictWriter(

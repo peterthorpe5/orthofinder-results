@@ -150,7 +150,15 @@ def run_coverage_tree_action(*, arguments: argparse.Namespace) -> dict[str, Any]
 def _resource_identity(
     *, resource_path: Path, service: OrthoFinderQueryService
 ) -> str:
-    """Return a run-manifest checksum or explicit DuckDB identity."""
+    """Return a run-manifest checksum or explicit DuckDB identity.
+
+    Args:
+        resource_path: Root of the completed read-only resource.
+        service: Read-only query service bound to the current run.
+
+    Returns:
+        A run-manifest checksum or explicit DuckDB identity.
+    """
 
     root = resource_path if resource_path.is_dir() else resource_path.parent.parent
     manifest = root / "run_manifest.json"
@@ -164,7 +172,15 @@ def _resource_identity(
 
 
 def _validate_output_outside_resource(*, output_dir: Path, resource_path: Path) -> None:
-    """Reject output paths that could mutate the completed read-only resource."""
+    """Reject output paths that could mutate the completed read-only resource.
+
+    Args:
+        output_dir: Destination directory for the generated files.
+        resource_path: Root of the completed read-only resource.
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     output = Path(output_dir).expanduser().resolve()
     resource = Path(resource_path).expanduser().resolve()

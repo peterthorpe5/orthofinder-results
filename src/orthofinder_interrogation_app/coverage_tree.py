@@ -47,7 +47,11 @@ class TaxonCoverage:
     excluded_terminal_count: int
 
     def as_record(self) -> dict[str, Any]:
-        """Return a stable ``taxon_coverage`` export record."""
+        """Return a stable ``taxon_coverage`` export record.
+
+        Returns:
+            A stable ``taxon_coverage`` export record.
+        """
 
         return {
             "taxon_id": self.taxon_id,
@@ -83,7 +87,11 @@ class TreeEdge:
     child_taxon_id: str
 
     def as_record(self) -> dict[str, str]:
-        """Return a stable ``tree_edges`` export record."""
+        """Return a stable ``tree_edges`` export record.
+
+        Returns:
+            A stable ``tree_edges`` export record.
+        """
 
         return {
             "parent_taxon_id": self.parent_taxon_id,
@@ -102,13 +110,21 @@ class CoverageTree:
 
     @property
     def node_by_id(self) -> dict[str, TaxonCoverage]:
-        """Return displayed nodes indexed by stable identifier."""
+        """Return displayed nodes indexed by stable identifier.
+
+        Returns:
+            Displayed nodes indexed by stable identifier.
+        """
 
         return {node.taxon_id: node for node in self.nodes}
 
     @property
     def children_by_id(self) -> dict[str, tuple[str, ...]]:
-        """Return deterministically ordered displayed children."""
+        """Return deterministically ordered displayed children.
+
+        Returns:
+            Deterministically ordered displayed children.
+        """
 
         children: dict[str, list[str]] = defaultdict(list)
         node_by_id = self.node_by_id
@@ -306,25 +322,53 @@ def build_coverage_tree(
 
 
 def tree_edge_records(*, tree: CoverageTree) -> tuple[dict[str, str], ...]:
-    """Return the complete derived ``tree_edges`` table."""
+    """Return the complete derived ``tree_edges`` table.
+
+    Args:
+        tree: Tree (CoverageTree).
+
+    Returns:
+        The complete derived ``tree_edges`` table.
+    """
 
     return tuple(edge.as_record() for edge in tree.edges)
 
 
 def coverage_records(*, tree: CoverageTree) -> tuple[dict[str, Any], ...]:
-    """Return the complete derived ``taxon_coverage`` table."""
+    """Return the complete derived ``taxon_coverage`` table.
+
+    Args:
+        tree: Tree (CoverageTree).
+
+    Returns:
+        The complete derived ``taxon_coverage`` table.
+    """
 
     return tuple(node.as_record() for node in tree.nodes)
 
 
 def tree_to_newick(*, tree: CoverageTree) -> str:
-    """Serialise the displayed taxonomy tree as deterministic escaped Newick."""
+    """Serialise the displayed taxonomy tree as deterministic escaped Newick.
+
+    Args:
+        tree: Tree (CoverageTree).
+
+    Returns:
+        The displayed taxonomy tree as deterministic escaped Newick.
+    """
 
     nodes = tree.node_by_id
     children = tree.children_by_id
 
     def serialise(taxon_id: str) -> str:
-        """Serialise one node and its displayed descendants."""
+        """Serialise one node and its displayed descendants.
+
+        Args:
+            taxon_id: NCBI identifier of the focal taxon.
+
+        Returns:
+            One node and its displayed descendants.
+        """
 
         child_text = ""
         if children.get(taxon_id):
@@ -339,7 +383,14 @@ def tree_to_newick(*, tree: CoverageTree) -> str:
 
 
 def _least_common_root(*, paths: tuple[tuple[str, ...], ...]) -> str:
-    """Return the deepest common identifier across root-to-terminal paths."""
+    """Return the deepest common identifier across root-to-terminal paths.
+
+    Args:
+        paths: Paths (tuple[tuple[str, ...], ...]).
+
+    Returns:
+        The deepest common identifier across root-to-terminal paths.
+    """
 
     if not paths or any(not path for path in paths):
         raise InputValidationError("Cannot identify a displayed root from empty paths.")
@@ -361,7 +412,18 @@ def _collapse_unary_neutral_nodes(
     displayed: set[str],
     parents: dict[str, str | None],
 ) -> tuple[dict[str, str | None], set[str]]:
-    """Collapse only unary, unselected internal nodes in labelled compact mode."""
+    """Collapse only unary, unselected internal nodes in labelled compact mode.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        selection: Current user selection within the validated authority.
+        root_taxon_id: Taxon from which traversal starts.
+        displayed: Displayed (set[str]).
+        parents: Parents (dict[str, str | None]).
+
+    Returns:
+        Condensed parent mapping and the set of retained nodes.
+    """
 
     selected_ids = {row.taxon_id for row in selection.predicates}
     retained = set(displayed)
@@ -401,7 +463,14 @@ def _collapse_unary_neutral_nodes(
 
 
 def _direct_selection_states(*, selection: SelectionSpec) -> dict[str, tuple[str, ...]]:
-    """Return all direct selection states indexed by taxon identifier."""
+    """Return all direct selection states indexed by taxon identifier.
+
+    Args:
+        selection: Current user selection within the validated authority.
+
+    Returns:
+        All direct selection states indexed by taxon identifier.
+    """
 
     names = {
         "REQUIRED_EXACT": "REQUIRED_EXACT",
@@ -423,7 +492,17 @@ def _selection_state(
     taxon_id: str,
     direct_states: dict[str, tuple[str, ...]],
 ) -> tuple[str, bool, bool]:
-    """Resolve direct and inherited display selection state for one node."""
+    """Resolve direct and inherited display selection state for one node.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        selection: Current user selection within the validated authority.
+        taxon_id: NCBI identifier of the focal taxon.
+        direct_states: Direct states (dict[str, tuple[str, ...]]).
+
+    Returns:
+        Display state and the direct and inherited selection flags.
+    """
 
     if taxon_id in direct_states:
         states = direct_states[taxon_id]
@@ -455,7 +534,18 @@ def _coverage_state(
     outside_hits: set[str],
     represented_descendants: set[str],
 ) -> str:
-    """Return one primary coverage display state without changing audit Booleans."""
+    """Return one primary coverage display state without changing audit Booleans.
+
+    Args:
+        taxon_id: NCBI identifier of the focal taxon.
+        represented: Represented (set[str]).
+        expected_no_data: Expected no data (set[str]).
+        outside_hits: Outside hits (set[str]).
+        represented_descendants: Represented descendants (set[str]).
+
+    Returns:
+        One primary coverage display state without changing audit Booleans.
+    """
 
     if taxon_id in outside_hits:
         return "OUTSIDE_SELECTED_SCOPE_WITH_HITS"
@@ -469,7 +559,15 @@ def _coverage_state(
 
 
 def _excluded_terminals(*, graph: TaxonomyGraph, selection: SelectionSpec) -> set[str]:
-    """Return bounded terminals covered by exact or clade exclusions."""
+    """Return bounded terminals covered by exact or clade exclusions.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        selection: Current user selection within the validated authority.
+
+    Returns:
+        Bounded terminals covered by exact or clade exclusions.
+    """
 
     excluded = set(selection.identifiers(selector_type="EXCLUDE_EXACT"))
     for taxon_id in selection.identifiers(selector_type="EXCLUDE_CLADE"):
@@ -478,7 +576,15 @@ def _excluded_terminals(*, graph: TaxonomyGraph, selection: SelectionSpec) -> se
 
 
 def _reconcile_tree(*, tree: CoverageTree, displayed_terminals: set[str]) -> None:
-    """Verify topology, terminal inventory and all descendant audit counts."""
+    """Verify topology, terminal inventory and all descendant audit counts.
+
+    Args:
+        tree: Tree (CoverageTree).
+        displayed_terminals: Displayed terminals (set[str]).
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     node_ids = {node.taxon_id for node in tree.nodes}
     if tree.root_taxon_id not in node_ids:
@@ -507,7 +613,15 @@ def _reconcile_tree(*, tree: CoverageTree, displayed_terminals: set[str]) -> Non
     terminal_sets: dict[str, set[str]] = {}
 
     def terminal_descendants(taxon_id: str, active: frozenset[str]) -> set[str]:
-        """Return reviewed terminals while detecting cycles and repeated visits."""
+        """Return reviewed terminals while detecting cycles and repeated visits.
+
+        Args:
+            taxon_id: NCBI identifier of the focal taxon.
+            active: Active (frozenset[str]).
+
+        Returns:
+            Reviewed terminals while detecting cycles and repeated visits.
+        """
 
         if taxon_id in active:
             raise InputValidationError("Coverage tree contains a directed cycle.")

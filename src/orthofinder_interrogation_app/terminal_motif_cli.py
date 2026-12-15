@@ -31,7 +31,11 @@ _PROGRESS_INTERVAL = 250_000
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Return the all-named-option command-line parser."""
+    """Return the all-named-option command-line parser.
+
+    Returns:
+        The all-named-option command-line parser.
+    """
 
     parser = argparse.ArgumentParser(
         prog="orthofinder-terminal-motif-build",
@@ -173,7 +177,14 @@ def build_sequence_sidecar(
 
 
 def _iter_fasta_records(*, path: Path) -> Iterator[tuple[str, str]]:
-    """Yield validated FASTA records without retaining a complete proteome in memory."""
+    """Yield validated FASTA records without retaining a complete proteome in memory.
+
+    Args:
+        path: Source protein FASTA file.
+
+    Yields:
+        Validated FASTA records without retaining a complete proteome in memory.
+    """
 
     source = Path(path).expanduser().resolve()
     if not source.is_file() or source.stat().st_size == 0:
@@ -234,14 +245,30 @@ def _write_sequence_batch(
     schema: pa.Schema,
     records: list[dict[str, str]],
 ) -> int:
-    """Write one bounded protein batch and return its record count."""
+    """Write one bounded protein batch and return its record count.
+
+    Args:
+        writer: Writer (pq.ParquetWriter).
+        schema: Schema (pa.Schema).
+        records: Records in their intended output order.
+
+    Returns:
+        Its record count.
+    """
 
     writer.write_table(pa.Table.from_pylist(records, schema=schema))
     return len(records)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Build the sidecar and return a process status."""
+    """Build the sidecar and return a process status.
+
+    Args:
+        argv: Named command-line options, or None to use the process arguments.
+
+    Returns:
+        Process exit status, with zero indicating success.
+    """
 
     arguments = build_parser().parse_args(argv)
     configure_logging(log_path=arguments.log_file, verbose=arguments.verbose)

@@ -34,7 +34,11 @@ class VisualisationCatalog:
     nearest_neighbours: int
 
     def labels(self) -> tuple[str, ...]:
-        """Return deterministic visual-group labels."""
+        """Return deterministic visual-group labels.
+
+        Returns:
+            Deterministic visual-group labels.
+        """
 
         return tuple(sorted(self.networks))
 
@@ -119,7 +123,15 @@ def load_visualisation_catalog(*, report_path: Path, expected_run_id: str) -> Vi
 
 
 def _validate_payload(*, payload: object, expected_run_id: str) -> VisualisationCatalog:
-    """Validate top-level report identity and bounded network collections."""
+    """Validate top-level report identity and bounded network collections.
+
+    Args:
+        payload: Payload (object).
+        expected_run_id: Run identifier required by the calling resource.
+
+    Returns:
+        Verified visualisation catalogue belonging to the requested run.
+    """
 
     if not isinstance(payload, dict):
         raise InputValidationError("Offline report visual payload must be a JSON object.")
@@ -164,7 +176,15 @@ def _validate_payload(*, payload: object, expected_run_id: str) -> Visualisation
 
 
 def _validate_entry(*, label: str, entry: dict[str, Any]) -> None:
-    """Reject malformed or unexpectedly large per-group visual records."""
+    """Reject malformed or unexpectedly large per-group visual records.
+
+    Args:
+        label: Label (str).
+        entry: Individual record to process in this step.
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     members = entry.get("members")
     nodes = entry.get("nodes")

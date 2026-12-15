@@ -26,16 +26,29 @@ EXPECTED_TAXA_ENVIRONMENT_VARIABLE = "ORTHOFINDER_RESULTS_EXPECTED_TAXA"
 FOCUS_ENVIRONMENT_VARIABLE = "ORTHOFINDER_RESULTS_FOCUS_PROTEINS"
 CACHE_ENVIRONMENT_VARIABLE = "ORTHOFINDER_RESULTS_CACHE"
 TERMINAL_MOTIF_ENVIRONMENT_VARIABLE = "ORTHOFINDER_RESULTS_TERMINAL_MOTIF_PARQUET"
+MODE_ENV = "ORTHOFINDER_RESULTS_APP_MODE"
+SIGNATURE_ENV = "ORTHOFINDER_RESULTS_SIGNATURE_RESOURCE"
+PROFILE_ENV = "ORTHOFINDER_RESULTS_SIGNATURE_PROFILE"
+JOBS_ENV = "ORTHOFINDER_RESULTS_SIGNATURE_JOBS"
 RESEARCH_ENVIRONMENT_VARIABLE = "ORTHOFINDER_RESEARCH_CONFIG"
 DEFAULT_PORT = 8501
 MAX_AUTOMATIC_PORT_ATTEMPTS = 100
 
 
-def build_parser() -> argparse.ArgumentParser:
-    """Build the all-named-option application launcher parser."""
+def build_parser(*, motif_only: bool = False) -> argparse.ArgumentParser:
+    """Build the all-named-option application launcher parser.
+
+    Args:
+        motif_only: Whether to start the dedicated conservation interface.
+
+    Returns:
+        The all-named-option application launcher parser.
+    """
 
     parser = argparse.ArgumentParser(
-        prog="orthofinder-interrogation-app",
+        prog="orthofinder-motif-conservation-app"
+        if motif_only
+        else "orthofinder-interrogation-app",
         description="Open a completed OrthoFinder resource in a read-only local application.",
     )
     parser.add_argument(
@@ -94,6 +107,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Do not ask Streamlit to open a browser automatically.",
     )
+    if not motif_only:
+        parser.add_argument(
+            "--signature-resource", type=Path, help="Verified Protein Signature result directory."
+        )
+        parser.add_argument(
+            "--signature-workbench-config", type=Path, help="Signature workbench TOML profile."
+        )
+        parser.add_argument(
+            "--signature-jobs", type=Path, help="Operator-approved campaign commands (TOML)."
+        )
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument(
         "--validate-only",
@@ -109,17 +132,30 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def motif_main(argv: Sequence[str] | None = None) -> int:
+    """Start the dedicated conservation viewer with the full app's search engine.
+
+    Args:
+        argv: Named command-line options, or None to use the process arguments.
+
+    Returns:
+        Zero for successful validation or the viewer exit code; two for invalid input.
+    """
+    return main(argv=argv, motif_only=True)
+
+
+def main(argv: Sequence[str] | None = None, *, motif_only: bool = False) -> int:
     """Validate the resource and launch Streamlit.
 
     Args:
         argv: Optional named command-line arguments.
+        motif_only: Restrict the viewer to conservation and require sequences.
 
     Returns:
         Streamlit subprocess exit status, or two for a controlled error.
     """
 
-    parser = build_parser()
+    parser = build_parser(motif_only=motif_only)
     arguments = parser.parse_args(argv)
     if arguments.server_port is not None and not 1 <= arguments.server_port <= 65535:
         parser.error("--server-port must be between 1 and 65535.")
@@ -144,6 +180,34 @@ def main(argv: Sequence[str] | None = None) -> int:
         _LOGGER.error("Cannot launch application: %s", error)
         return 2
     environment = os.environ.copy()
+    for key in (
+        TERMINAL_MOTIF_ENVIRONMENT_VARIABLE,
+        SIGNATURE_ENV,
+        PROFILE_ENV,
+        JOBS_ENV,
+        LOG_ENVIRONMENT_VARIABLE,
+        TAXONOMY_ENVIRONMENT_VARIABLE,
+        EXPECTED_TAXA_ENVIRONMENT_VARIABLE,
+        FOCUS_ENVIRONMENT_VARIABLE,
+        RESEARCH_ENVIRONMENT_VARIABLE,
+    ):
+        environment.pop(key, None)
+    environment[MODE_ENV] = "motif" if motif_only else "full"
+    if not motif_only:
+        from .signatures import validate_settings
+
+        try:
+            environment.update(
+                validate_settings(
+                    resource=resource.resource_path,
+                    result=arguments.signature_resource,
+                    profile=arguments.signature_workbench_config,
+                    jobs=arguments.signature_jobs,
+                )
+            )
+        except InputValidationError as error:
+            _LOGGER.error("Signature settings: %s", error)
+            return 2
     if arguments.research_config is not None:
         from .research.common import ResearchError, load_config
 
@@ -197,6 +261,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             _LOGGER.error("Terminal-motif sequence resource is invalid: %s", error)
             return 2
         environment[TERMINAL_MOTIF_ENVIRONMENT_VARIABLE] = str(motif_path)
+    elif motif_only or "protein_sequences" in resource.relations:
+        from .terminal_motif import motif_species
+
+        try:
+            if not motif_species(resource=resource):
+                raise InputValidationError("No species have sequence evidence.")
+        except OrthoFinderResultsError as error:
+            _LOGGER.error("Cannot start conservation search: %s", error)
+            return 2
     if arguments.validate_only:
         print(f"VALID\t{resource.run_id}\t{resource.resource_path}")
         return 0
@@ -267,7 +340,15 @@ def select_server_port(*, address: str, requested_port: int | None) -> int:
 
 
 def _port_available(*, address: str, port: int) -> bool:
-    """Return whether at least one resolved TCP address can be bound."""
+    """Return whether at least one resolved TCP address can be bound.
+
+    Args:
+        address: Network address on which the viewer will listen.
+        port: Requested TCP port on the selected address.
+
+    Returns:
+        True if at least one resolved TCP address can be bound.
+    """
 
     try:
         candidates = socket.getaddrinfo(

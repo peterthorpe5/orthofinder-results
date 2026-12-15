@@ -54,7 +54,14 @@ def records_to_tsv(
 
 
 def _scalar(value: Any) -> Any:
-    """Convert optional and Boolean values to unambiguous TSV scalars."""
+    """Convert optional and Boolean values to unambiguous TSV scalars.
+
+    Args:
+        value: Value.
+
+    Returns:
+        Any: Scalar.
+    """
 
     if value is None:
         return ""

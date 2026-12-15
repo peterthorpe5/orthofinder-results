@@ -155,6 +155,9 @@ def _create_cluster_view(*, connection: object, columns: Sequence[str]) -> None:
     Args:
         connection: Open catalogue connection.
         columns: Actual index column names.
+
+    Returns:
+        None.
     """
     cluster = _column(columns=columns, choices=("CLUSTER", "cluster_id", "ClusterID", "f2"))
     count = _column(columns=columns, choices=("NMEMBER", "member_count", "size"))
@@ -173,6 +176,9 @@ def _create_optional_views(*, connection: object, config: ResearchConfig) -> Non
     Args:
         connection: Open catalogue connection.
         config: Trusted profile.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
     if config.identifier_bridge:
         _source_view(connection=connection, path=config.identifier_bridge, name="identifier_bridge")

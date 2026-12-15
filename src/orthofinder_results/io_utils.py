@@ -27,6 +27,9 @@ def configure_logging(*, log_path: Path | None = None, verbose: bool = False) ->
     Args:
         log_path: Optional persistent log file.
         verbose: Emit debug messages when true.
+
+    Returns:
+        None.
     """
 
     level = logging.DEBUG if verbose else logging.INFO
@@ -134,6 +137,9 @@ def atomic_write_text(*, path: Path, text: str) -> None:
     Args:
         path: Final file path.
         text: Complete text content.
+
+    Returns:
+        None.
     """
 
     destination = Path(path).expanduser().resolve()
@@ -149,6 +155,9 @@ def atomic_write_json(*, path: Path, record: Mapping[str, Any]) -> None:
     Args:
         path: Final JSON path.
         record: JSON-serialisable mapping.
+
+    Returns:
+        None.
     """
 
     atomic_write_text(path=path, text=json.dumps(record, indent=2, sort_keys=True) + "\n")
@@ -358,6 +367,9 @@ def create_duckdb(
         threads: Optional maximum DuckDB worker count.
         memory_limit_mb: Optional DuckDB buffer-manager limit in MiB.
         temp_directory: Optional bounded-work spill directory.
+
+    Returns:
+        None.
 
     Raises:
         InputValidationError: If a supplied resource bound is invalid.

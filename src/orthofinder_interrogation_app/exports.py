@@ -327,6 +327,9 @@ def render_table_downloads(
         column_definitions: Optional definitions included in the workbook.
         workbook_title: Workbook metadata title.
 
+    Returns:
+        None. Updates the current Streamlit view.
+
     Raises:
         ValueError: If ``key`` is empty.
         RuntimeError: If Streamlit is unavailable.
@@ -488,6 +491,9 @@ def render_html_download(
         key: Stable Streamlit button key.
         label: User-facing download label.
 
+    Returns:
+        None. Updates the current Streamlit view.
+
     Raises:
         InputValidationError: If the document is empty.
         ValueError: If the key is empty.
@@ -520,7 +526,15 @@ def _validated_headings(
     records: Sequence[Mapping[str, Any]],
     fieldnames: Sequence[str] | None,
 ) -> tuple[str, ...]:
-    """Return validated output headings in deterministic order."""
+    """Return validated output headings in deterministic order.
+
+    Args:
+        records: Records in their intended output order.
+        fieldnames: Output fields in their required serialisation order.
+
+    Returns:
+        Validated output headings in deterministic order.
+    """
 
     headings = tuple(str(value) for value in (fieldnames or (tuple(records[0]) if records else ())))
     if not headings or any(not heading.strip() for heading in headings):
@@ -531,7 +545,14 @@ def _validated_headings(
 
 
 def _workbook_cell_formats(*, workbook: Any) -> dict[str, Any]:
-    """Return the complete semantic Excel format registry."""
+    """Return the complete semantic Excel format registry.
+
+    Args:
+        workbook: Open workbook receiving the exported data.
+
+    Returns:
+        The complete semantic Excel format registry.
+    """
 
     base = {
         "align": "left",
@@ -561,7 +582,19 @@ def _write_excel_cell(
     cell_format: Any,
     identifier_column: bool,
 ) -> None:
-    """Write one safe, typed Excel cell without formula interpretation."""
+    """Write one safe, typed Excel cell without formula interpretation.
+
+    Args:
+        worksheet: Worksheet receiving the selected rows.
+        row_index: Zero-based worksheet row.
+        column_index: Zero-based worksheet column.
+        value: Value.
+        cell_format: Cell format.
+        identifier_column: Identifier column (bool).
+
+    Returns:
+        None.
+    """
 
     if value is None:
         worksheet.write_blank(row_index, column_index, None, cell_format)
@@ -583,7 +616,18 @@ def _write_definition_sheet(
     definitions: Mapping[str, str],
     header_format: Any,
 ) -> None:
-    """Add a filterable plain-language column dictionary worksheet."""
+    """Add a filterable plain-language column dictionary worksheet.
+
+    Args:
+        workbook: Open workbook receiving the exported data.
+        headings: Headings (tuple[str, ...]).
+        columns: Columns (Mapping[str, Sequence[Any]]).
+        definitions: Definitions (Mapping[str, str]).
+        header_format: Header format.
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     worksheet = workbook.add_worksheet("Column definitions")
     worksheet.hide_gridlines(option=2)

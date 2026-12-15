@@ -110,7 +110,14 @@ class TaxonomyRecord:
     role: str = "input"
 
     def is_descendant_of(self, *, taxon_id: int) -> bool:
-        """Return whether this reviewed record is the target or its descendant."""
+        """Return whether this reviewed record is the target or its descendant.
+
+        Args:
+            taxon_id: NCBI identifier of the focal taxon.
+
+        Returns:
+            True if this reviewed record is the target or its descendant.
+        """
 
         return self.mapping_status == "REVIEWED" and (
             self.ncbi_taxon_id == taxon_id or taxon_id in self.lineage_taxon_ids
@@ -118,7 +125,11 @@ class TaxonomyRecord:
 
     @property
     def taxon_key(self) -> str:
-        """Return the stable selected-authority identifier for this terminal."""
+        """Return the stable selected-authority identifier for this terminal.
+
+        Returns:
+            The stable selected-authority identifier for this terminal.
+        """
 
         if self.ncbi_taxon_id is not None:
             return str(self.ncbi_taxon_id)
@@ -135,7 +146,11 @@ class TaxonOption:
     name: str
 
     def display_label(self) -> str:
-        """Return an unambiguous selector label."""
+        """Return an unambiguous selector label.
+
+        Returns:
+            An unambiguous selector label.
+        """
 
         return f"{self.name} | NCBI taxon {self.taxon_id}"
 
@@ -150,13 +165,21 @@ class TaxonomyAuthority:
 
     @property
     def all_reviewed_records(self) -> tuple[TaxonomyRecord, ...]:
-        """Return every reviewed input or declared expected mapping record."""
+        """Return every reviewed input or declared expected mapping record.
+
+        Returns:
+            Every reviewed input or declared expected mapping record.
+        """
 
         return tuple(row for row in self.records if row.mapping_status == "REVIEWED")
 
     @property
     def reviewed_records(self) -> tuple[TaxonomyRecord, ...]:
-        """Return reviewed records representing exact resource input labels."""
+        """Return reviewed records representing exact resource input labels.
+
+        Returns:
+            Reviewed records representing exact resource input labels.
+        """
 
         expected = set(self.expected_species)
         return tuple(
@@ -168,19 +191,31 @@ class TaxonomyAuthority:
 
     @property
     def reviewed_species(self) -> tuple[str, ...]:
-        """Return exact workflow labels eligible for taxonomic inference."""
+        """Return exact workflow labels eligible for taxonomic inference.
+
+        Returns:
+            Exact workflow labels eligible for taxonomic inference.
+        """
 
         return tuple(sorted(row.workflow_species_label for row in self.reviewed_records))
 
     @property
     def unresolved_species(self) -> tuple[str, ...]:
-        """Return missing, unmapped and ambiguous workflow labels."""
+        """Return missing, unmapped and ambiguous workflow labels.
+
+        Returns:
+            Missing, unmapped and ambiguous workflow labels.
+        """
 
         reviewed = set(self.reviewed_species)
         return tuple(sorted(set(self.expected_species).difference(reviewed)))
 
     def summary(self) -> dict[str, int]:
-        """Return complete mapping-status counts including missing labels."""
+        """Return complete mapping-status counts including missing labels.
+
+        Returns:
+            Complete mapping-status counts including missing labels.
+        """
 
         counts = {
             "REVIEWED": 0,
@@ -196,7 +231,14 @@ class TaxonomyAuthority:
         return counts
 
     def target_species(self, *, taxon_id: int) -> tuple[str, ...]:
-        """Return reviewed sampled species at or below one NCBI taxon ID."""
+        """Return reviewed sampled species at or below one NCBI taxon ID.
+
+        Args:
+            taxon_id: NCBI identifier of the focal taxon.
+
+        Returns:
+            Reviewed sampled species at or below one NCBI taxon ID.
+        """
 
         if taxon_id <= 0:
             raise InputValidationError("Target NCBI taxon ID must be a positive integer.")
@@ -209,7 +251,11 @@ class TaxonomyAuthority:
         )
 
     def taxon_options(self) -> tuple[TaxonOption, ...]:
-        """Return consistent self and lineage taxa represented by reviewed rows."""
+        """Return consistent self and lineage taxa represented by reviewed rows.
+
+        Returns:
+            Consistent self and lineage taxa represented by reviewed rows.
+        """
 
         names_by_id: dict[int, set[str]] = {}
         for row in self.reviewed_records:
@@ -234,7 +280,15 @@ class TaxonomyAuthority:
 
 
 def read_taxonomy_mapping(*, path: Path, expected_species: tuple[str, ...]) -> TaxonomyAuthority:
-    """Read a bounded taxonomy TSV from a user-selected path."""
+    """Read a bounded taxonomy TSV from a user-selected path.
+
+    Args:
+        path: Reviewed species-to-taxon mapping table.
+        expected_species: Exact species labels against which to check the mapping.
+
+    Returns:
+        A bounded taxonomy TSV from a user-selected path.
+    """
 
     source = Path(path).expanduser().resolve()
     try:
@@ -337,7 +391,15 @@ def read_matching_bundled_taxonomy(
 
 
 def parse_taxonomy_mapping(*, data: bytes, expected_species: tuple[str, ...]) -> TaxonomyAuthority:
-    """Parse and validate one versioned reviewed-taxonomy TSV payload."""
+    """Parse and validate one versioned reviewed-taxonomy TSV payload.
+
+    Args:
+        data: Data (bytes).
+        expected_species: Exact species labels against which to check the mapping.
+
+    Returns:
+        And validate one versioned reviewed-taxonomy TSV payload.
+    """
 
     if not data or len(data) > MAX_TAXONOMY_BYTES:
         raise InputValidationError(f"Taxonomy TSV must contain 1–{MAX_TAXONOMY_BYTES:,} bytes.")
@@ -406,7 +468,14 @@ def parse_taxonomy_mapping(*, data: bytes, expected_species: tuple[str, ...]) ->
 
 
 def taxonomy_template(*, species: tuple[str, ...]) -> bytes:
-    """Return a review-ready TSV template for exact resource species labels."""
+    """Return a review-ready TSV template for exact resource species labels.
+
+    Args:
+        species: Species labels in the current analysis.
+
+    Returns:
+        A review-ready TSV template for exact resource species labels.
+    """
 
     output = io.StringIO(newline="")
     writer = csv.DictWriter(
@@ -456,7 +525,14 @@ def taxonomy_template_rows(*, species: tuple[str, ...]) -> tuple[dict[str, str],
 
 
 def taxonomy_audit_rows(*, authority: TaxonomyAuthority) -> tuple[dict[str, Any], ...]:
-    """Return complete user-facing mapping rows, including missing decisions."""
+    """Return complete user-facing mapping rows, including missing decisions.
+
+    Args:
+        authority: Reviewed authority used for identifier resolution.
+
+    Returns:
+        Complete user-facing mapping rows, including missing decisions.
+    """
 
     by_label = {row.workflow_species_label: row for row in authority.records}
     rows: list[dict[str, Any]] = []
@@ -508,6 +584,14 @@ def add_fisher_enrichment(
     Species presence, rather than copy number, is tested against the reviewed
     sampled species universe. This makes the statistical scope explicit and
     avoids treating unmapped labels as known out-clade absences.
+
+    Args:
+        rows: Records to process in the supplied order.
+        total_target_species: Total target species (int).
+        total_outside_species: Total outside species (int).
+
+    Returns:
+        Rows annotated with the results of the enrichment test.
     """
 
     if total_target_species < 1 or total_outside_species < 1:
@@ -546,7 +630,14 @@ def add_fisher_enrichment(
 
 
 def benjamini_hochberg(*, p_values: tuple[float, ...]) -> tuple[float, ...]:
-    """Return stable Benjamini-Hochberg adjusted p-values."""
+    """Return stable Benjamini-Hochberg adjusted p-values.
+
+    Args:
+        p_values: Unadjusted probabilities in original input order.
+
+    Returns:
+        Stable Benjamini-Hochberg adjusted p-values.
+    """
 
     if any(not math.isfinite(value) or not 0 <= value <= 1 for value in p_values):
         raise InputValidationError("Enrichment p-values must be finite values from zero to one.")
@@ -564,7 +655,15 @@ def benjamini_hochberg(*, p_values: tuple[float, ...]) -> tuple[float, ...]:
 
 
 def _parse_record(*, raw_row: dict[str | None, str | None], line_number: int) -> TaxonomyRecord:
-    """Parse and validate one mapping decision."""
+    """Parse and validate one mapping decision.
+
+    Args:
+        raw_row: Raw row (dict[str | None, str | None]).
+        line_number: One-based source line for diagnostics.
+
+    Returns:
+        And validate one mapping decision.
+    """
 
     row = {str(key): str(value or "").strip() for key, value in raw_row.items()}
     label = row["workflow_species_label"]
@@ -725,6 +824,9 @@ def _validate_taxonomy_texts(*, values: tuple[str, ...], line_number: int) -> No
         values: Taxonomy and provenance values; empty optional values are allowed.
         line_number: Source line used in controlled errors.
 
+    Returns:
+        None. Invalid input raises an exception.
+
     Raises:
         InputValidationError: If a non-empty value is unsafe or excessively long.
     """
@@ -736,7 +838,15 @@ def _validate_taxonomy_texts(*, values: tuple[str, ...], line_number: int) -> No
 
 
 def _optional_taxon_id(*, value: str, line_number: int) -> int | None:
-    """Parse an optional positive NCBI taxon identifier."""
+    """Parse an optional positive NCBI taxon identifier.
+
+    Args:
+        value: Value (str).
+        line_number: One-based source line for diagnostics.
+
+    Returns:
+        An optional positive NCBI taxon identifier.
+    """
 
     if not value:
         return None
@@ -754,7 +864,15 @@ def _optional_taxon_id(*, value: str, line_number: int) -> int | None:
 
 
 def _taxon_id_list(*, value: str, line_number: int) -> tuple[int, ...]:
-    """Parse a semicolon-delimited lineage ID list."""
+    """Parse a semicolon-delimited lineage ID list.
+
+    Args:
+        value: Value (str).
+        line_number: One-based source line for diagnostics.
+
+    Returns:
+        A semicolon-delimited lineage ID list.
+    """
 
     if not value:
         return ()
@@ -774,7 +892,14 @@ def _taxon_id_list(*, value: str, line_number: int) -> tuple[int, ...]:
 
 
 def _text_list(*, value: str) -> tuple[str, ...]:
-    """Parse a semicolon-delimited lineage name list."""
+    """Parse a semicolon-delimited lineage name list.
+
+    Args:
+        value: Value (str).
+
+    Returns:
+        A semicolon-delimited lineage name list.
+    """
 
     if not value:
         return ()
@@ -782,7 +907,15 @@ def _text_list(*, value: str) -> tuple[str, ...]:
 
 
 def _validate_source_date(*, source_date: str, line_number: int) -> None:
-    """Validate one taxonomy-source ISO date."""
+    """Validate one taxonomy-source ISO date.
+
+    Args:
+        source_date: Date associated with the authority release.
+        line_number: One-based source line for diagnostics.
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     try:
         date.fromisoformat(source_date)
@@ -793,7 +926,15 @@ def _validate_source_date(*, source_date: str, line_number: int) -> None:
 
 
 def _validate_review_timestamp(*, reviewed_at_utc: str, line_number: int) -> None:
-    """Validate one timezone-aware review timestamp."""
+    """Validate one timezone-aware review timestamp.
+
+    Args:
+        reviewed_at_utc: Reviewed at utc (str).
+        line_number: One-based source line for diagnostics.
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     try:
         parsed_review = datetime.fromisoformat(reviewed_at_utc.replace("Z", "+00:00"))

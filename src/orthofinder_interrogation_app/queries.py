@@ -178,12 +178,19 @@ class OrthoFinderQueryService:
 
         Args:
             resource: Validated immutable resource identity.
+
+        Returns:
+            None.
         """
 
         self.resource = resource
 
     def list_species(self) -> tuple[str, ...]:
-        """Return every exact stored species label in lexical order."""
+        """Return every exact stored species label in lexical order.
+
+        Returns:
+            Every exact stored species label in lexical order.
+        """
 
         rows = self._query(
             sql="SELECT DISTINCT species_label FROM species ORDER BY species_label",
@@ -192,7 +199,11 @@ class OrthoFinderQueryService:
         return tuple(str(row["species_label"]) for row in rows)
 
     def list_group_types(self) -> tuple[str, ...]:
-        """Return available group authority types."""
+        """Return available group authority types.
+
+        Returns:
+            Available group authority types.
+        """
 
         rows = self._query(
             sql="SELECT DISTINCT group_type FROM group_statistics ORDER BY group_type",
@@ -240,7 +251,11 @@ class OrthoFinderQueryService:
         return tuple(str(row["hierarchy_node"]) for row in rows)
 
     def overview_counts(self) -> dict[str, int]:
-        """Return complete-authority counts for the overview page."""
+        """Return complete-authority counts for the overview page.
+
+        Returns:
+            Complete-authority counts for the overview page.
+        """
 
         rows = self._query(
             sql=(
@@ -307,7 +322,11 @@ class OrthoFinderQueryService:
         return tuple(rows)
 
     def benchmark_cluster_catalogue(self) -> tuple[dict[str, Any], ...]:
-        """Return biological target clusters available for individual tests."""
+        """Return biological target clusters available for individual tests.
+
+        Returns:
+            Biological target clusters available for individual tests.
+        """
 
         if not self.has_relation(relation="benchmark_cluster_results"):
             return ()
@@ -490,7 +509,14 @@ class OrthoFinderQueryService:
     def benchmark_contrasts(
         self, *, metric: str = ""
     ) -> tuple[dict[str, Any], ...]:
-        """Return precomputed profile contrasts, optionally for one metric."""
+        """Return precomputed profile contrasts, optionally for one metric.
+
+        Args:
+            metric: Distance statistic selected for comparison.
+
+        Returns:
+            Precomputed profile contrasts, optionally for one metric.
+        """
 
         if metric and metric not in BENCHMARK_METRICS:
             raise InputValidationError(f"Unsupported benchmark metric: {metric}")
@@ -510,7 +536,15 @@ class OrthoFinderQueryService:
     def benchmark_individual_comparisons(
         self, *, key: GroupKey, metric: str = ""
     ) -> tuple[dict[str, Any], ...]:
-        """Return all stored cluster-to-background comparisons for one group."""
+        """Return all stored cluster-to-background comparisons for one group.
+
+        Args:
+            key: Exact run, authority, node and group identifier.
+            metric: Distance statistic selected for comparison.
+
+        Returns:
+            All stored cluster-to-background comparisons for one group.
+        """
 
         if metric and metric not in BENCHMARK_METRICS:
             raise InputValidationError(f"Unsupported benchmark metric: {metric}")
@@ -533,7 +567,11 @@ class OrthoFinderQueryService:
         return tuple(rows)
 
     def benchmark_classifications(self) -> tuple[dict[str, Any], ...]:
-        """Return matched-control central-divergence and spread classes."""
+        """Return matched-control central-divergence and spread classes.
+
+        Returns:
+            Matched-control central-divergence and spread classes.
+        """
 
         if not self.has_relation(relation="benchmark_cluster_classifications"):
             return ()
@@ -830,7 +868,14 @@ class OrthoFinderQueryService:
         return rows[0]
 
     def get_group_species(self, *, key: GroupKey) -> tuple[dict[str, Any], ...]:
-        """Return complete per-species copy counts for one group."""
+        """Return complete per-species copy counts for one group.
+
+        Args:
+            key: Exact run, authority, node and group identifier.
+
+        Returns:
+            Complete per-species copy counts for one group.
+        """
 
         rows = self._query(
             sql=(
@@ -1223,7 +1268,18 @@ class OrthoFinderQueryService:
         total_target_species: int,
         total_outside_species: int,
     ) -> tuple[tuple[dict[str, Any], ...], int, int]:
-        """Calculate bounded Fisher tests and adjusted enrichment results."""
+        """Calculate bounded Fisher tests and adjusted enrichment results.
+
+        Args:
+            summary_sql: Summary SQL (str).
+            summary_parameters: Summary parameters (tuple[object, ...]).
+            filters: Filters (TaxonomySearchFilters).
+            total_target_species: Total target species (int).
+            total_outside_species: Total outside species (int).
+
+        Returns:
+            Bounded Fisher tests and adjusted enrichment results.
+        """
 
         count_rows = self._query(
             sql=f"SELECT count(*) AS total_rows FROM ({summary_sql}) AS tested",
@@ -1267,7 +1323,15 @@ class OrthoFinderQueryService:
         return tuple(matched[start:finish]), len(matched), tested_count
 
     def _query(self, *, sql: str, parameters: Sequence[object]) -> list[dict[str, Any]]:
-        """Execute one parameterised query and close its read-only connection."""
+        """Execute one parameterised query and close its read-only connection.
+
+        Args:
+            sql: Parameterised statement using the selected relations.
+            parameters: Bound query values in placeholder order.
+
+        Returns:
+            list[dict[str, Any]]: Query.
+        """
 
         connection = connect_read_only(database_path=self.resource.database_path)
         try:
@@ -1287,7 +1351,16 @@ def _group_search_query(
     exact_group_id: str = "",
     run_id: str = "",
 ) -> tuple[str, tuple[object, ...]]:
-    """Build one parameterised, one-row-per-group search relation."""
+    """Build one parameterised, one-row-per-group search relation.
+
+    Args:
+        filters: Filters (GroupSearchFilters).
+        exact_group_id: Exact group ID (str).
+        run_id: Exact run identifier used to scope the group keys.
+
+    Returns:
+        One parameterised, one-row-per-group search relation.
+    """
 
     conditions: list[str] = []
     parameters: list[object] = []
@@ -1369,7 +1442,17 @@ def _distance_result_query(
     selected_sql: str,
     ordered: bool = True,
 ) -> tuple[str, tuple[object, ...]]:
-    """Build a one-preferred-summary-per-group distance query."""
+    """Build a one-preferred-summary-per-group distance query.
+
+    Args:
+        run_id: Exact run identifier used to scope the group keys.
+        filters: Filters (DistanceResultFilters).
+        selected_sql: Selected SQL (str).
+        ordered: Ordered (bool).
+
+    Returns:
+        A one-preferred-summary-per-group distance query.
+    """
 
     distance_conditions = ["d.distance_pair_count > 0"]
     group_conditions = ["g.run_id = ?"]
@@ -1685,7 +1768,16 @@ def _append_species_conditions(
     parameters: list[object],
     filters: GroupSearchFilters,
 ) -> None:
-    """Append exact species-set containment and rejection conditions."""
+    """Append exact species-set containment and rejection conditions.
+
+    Args:
+        conditions: Experimental contexts selected for comparison.
+        parameters: Bound query values in placeholder order.
+        filters: Filters (GroupSearchFilters).
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     if filters.included_species:
         placeholders = ", ".join("?" for _ in filters.included_species)
@@ -1717,7 +1809,11 @@ def _append_species_conditions(
 
 
 def _member_exists_condition() -> str:
-    """Return the parameterised membership identifier search condition."""
+    """Return the parameterised membership identifier search condition.
+
+    Returns:
+        The parameterised membership identifier search condition.
+    """
 
     return (
         "((g.group_type = 'HOG' AND EXISTS (SELECT 1 FROM hog_memberships AS hm "
@@ -1739,7 +1835,18 @@ def _append_range_condition(
     minimum: int | None,
     maximum: int | None,
 ) -> None:
-    """Append optional inclusive SQL bounds."""
+    """Append optional inclusive SQL bounds.
+
+    Args:
+        conditions: Experimental contexts selected for comparison.
+        parameters: Bound query values in placeholder order.
+        column: Column (str).
+        minimum: Minimum (int | None).
+        maximum: Maximum (int | None).
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     if minimum is not None:
         conditions.append(f"{column} >= ?")
@@ -1750,7 +1857,14 @@ def _append_range_condition(
 
 
 def _literal_contains(*, value: str) -> str:
-    """Escape SQL wildcard characters and return a literal contains pattern."""
+    """Escape SQL wildcard characters and return a literal contains pattern.
+
+    Args:
+        value: Value (str).
+
+    Returns:
+        A literal contains pattern.
+    """
 
     escaped = value.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
@@ -1796,7 +1910,14 @@ def _validated_text_values(
 
 
 def _key_parameters(*, key: GroupKey) -> tuple[str, str, str, str]:
-    """Return one composite key in stable SQL parameter order."""
+    """Return one composite key in stable SQL parameter order.
+
+    Args:
+        key: Exact run, authority, node and group identifier.
+
+    Returns:
+        One composite key in stable SQL parameter order.
+    """
 
     return key.run_id, key.group_type, key.hierarchy_node, key.group_id
 
@@ -1844,7 +1965,17 @@ def _taxonomy_summary_query(
     categories: tuple[tuple[str, str], ...],
     target_species_count: int,
 ) -> tuple[str, tuple[object, ...]]:
-    """Build one parameterised per-group taxonomic composition relation."""
+    """Build one parameterised per-group taxonomic composition relation.
+
+    Args:
+        run_id: Exact run identifier used to scope the group keys.
+        filters: Filters (TaxonomySearchFilters).
+        categories: Categories (tuple[tuple[str, str], ...]).
+        target_species_count: Target species count (int).
+
+    Returns:
+        One parameterised per-group taxonomic composition relation.
+    """
 
     if not categories or target_species_count < 1:
         raise InputValidationError("Taxonomy search requires mapped sampled species.")
@@ -1898,7 +2029,14 @@ def _taxonomy_summary_query(
 
 
 def _taxonomy_filter_condition(*, filters: TaxonomySearchFilters) -> tuple[str, tuple[object, ...]]:
-    """Return explicit contains/exclusive/near-exclusive search semantics."""
+    """Return explicit contains/exclusive/near-exclusive search semantics.
+
+    Args:
+        filters: Filters (TaxonomySearchFilters).
+
+    Returns:
+        Explicit contains/exclusive/near-exclusive search semantics.
+    """
 
     conditions = [
         "target_species_count >= ?",

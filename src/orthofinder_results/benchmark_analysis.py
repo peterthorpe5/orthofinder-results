@@ -241,25 +241,41 @@ class BenchmarkPlan:
 
     @property
     def target_group_keys(self) -> frozenset[str]:
-        """Return all unique biological-panel group keys."""
+        """Return all unique biological-panel group keys.
+
+        Returns:
+            All unique biological-panel group keys.
+        """
 
         return frozenset(_group_key(row=row) for row in self.target_statistics)
 
     @property
     def control_group_keys(self) -> frozenset[str]:
-        """Return all selected non-focus control group keys."""
+        """Return all selected non-focus control group keys.
+
+        Returns:
+            All selected non-focus control group keys.
+        """
 
         return frozenset(_group_key(row=row) for row in self.control_statistics)
 
     @property
     def selected_group_keys(self) -> frozenset[str]:
-        """Return the complete distance-analysis group set."""
+        """Return the complete distance-analysis group set.
+
+        Returns:
+            The complete distance-analysis group set.
+        """
 
         return self.target_group_keys | self.control_group_keys
 
     @property
     def required_members_by_group(self) -> dict[str, tuple[str, ...]]:
-        """Return target proteins that bounded samples must retain."""
+        """Return target proteins that bounded samples must retain.
+
+        Returns:
+            Target proteins that bounded samples must retain.
+        """
 
         required: dict[str, set[str]] = defaultdict(set)
         for selection in (self.e3_selection, self.marker_selection):
@@ -269,7 +285,11 @@ class BenchmarkPlan:
 
     @property
     def selected_tree_ids(self) -> frozenset[str]:
-        """Return possible tree identifiers for targets and controls."""
+        """Return possible tree identifiers for targets and controls.
+
+        Returns:
+            Possible tree identifiers for targets and controls.
+        """
 
         identifiers = set()
         for row in (*self.target_statistics, *self.control_statistics):
@@ -355,7 +375,15 @@ def build_benchmark_plan(
 
 
 def publish_benchmark_inputs(*, tables_dir: Path, plan: BenchmarkPlan) -> None:
-    """Publish marker matches, audits, profiles and matched-control links."""
+    """Publish marker matches, audits, profiles and matched-control links.
+
+    Args:
+        tables_dir: Directory containing the resource tables.
+        plan: Plan (BenchmarkPlan).
+
+    Returns:
+        None.
+    """
 
     marker_matches, marker_audit = _marker_rows(plan=plan)
     profiles = build_profile_rows(plan=plan)
@@ -475,7 +503,14 @@ def publish_benchmark_results(
 
 
 def build_profile_rows(*, plan: BenchmarkPlan) -> tuple[dict[str, Any], ...]:
-    """Return one aggregated group row per biological background profile."""
+    """Return one aggregated group row per biological background profile.
+
+    Args:
+        plan: Plan (BenchmarkPlan).
+
+    Returns:
+        One aggregated group row per biological background profile.
+    """
 
     records: dict[tuple[str, str], dict[str, set[str] | str]] = {}
 
@@ -493,6 +528,24 @@ def build_profile_rows(*, plan: BenchmarkPlan) -> tuple[dict[str, Any], ...]:
         authority_name: str = "",
         authority_sha256: str = "",
     ) -> None:
+        """Accumulate a group and its marker evidence under the selected profile.
+
+        Args:
+            group: Group (Mapping[str, Any]).
+            profile_id: Stable identifier of the benchmark profile.
+            profile_class: Profile class (str).
+            profile_subclass: Profile subclass (str).
+            role: Role (str).
+            marker_id: Marker ID (str).
+            protein_identifier: Protein IDentifier (str).
+            member_id: Protein identifier within its OrthoFinder species.
+            species_label: Unmodified species label from OrthoFinder.
+            authority_name: Authority name (str).
+            authority_sha256: Authority sha256 (str).
+
+        Returns:
+            None.
+        """
         key = (_group_key(row=group), profile_id)
         record = records.setdefault(
             key,
@@ -615,7 +668,14 @@ def build_profile_rows(*, plan: BenchmarkPlan) -> tuple[dict[str, Any], ...]:
 
 
 def benjamini_hochberg(*, p_values: Sequence[float]) -> tuple[float, ...]:
-    """Return monotonic Benjamini–Hochberg adjusted values."""
+    """Return monotonic Benjamini–Hochberg adjusted values.
+
+    Args:
+        p_values: Unadjusted probabilities in original input order.
+
+    Returns:
+        Monotonic Benjamini–Hochberg adjusted values.
+    """
 
     if any(not math.isfinite(value) or not 0 <= value <= 1 for value in p_values):
         raise ValueError("p_values must be finite values between zero and one.")
@@ -640,6 +700,13 @@ def mann_whitney_test(
     Tied observations receive average ranks and a tie-corrected variance. The
     implementation uses cluster summaries as units; protein pairs are never
     treated as independent observations.
+
+    Args:
+        target: Target (Sequence[float]).
+        reference: Reference (Sequence[float]).
+
+    Returns:
+        Target U, two-sided asymptotic p and Cliff's delta.
     """
 
     left = tuple(float(value) for value in target)
@@ -690,7 +757,16 @@ def _match_controls(
     candidates: Sequence[Mapping[str, str]],
     controls_per_group: int,
 ) -> tuple[tuple[dict[str, str], ...], tuple[dict[str, Any], ...]]:
-    """Greedily select unique nearest covariate controls."""
+    """Greedily select unique nearest covariate controls.
+
+    Args:
+        anchors: Anchors (Sequence[Mapping[str, str]]).
+        candidates: Candidates (Sequence[Mapping[str, str]]).
+        controls_per_group: Requested number of matched controls per target group.
+
+    Returns:
+        Matched control pairs and per-target matching diagnostics.
+    """
 
     available = {_group_key(row=row): row for row in candidates}
     selected: dict[str, dict[str, str]] = {}
@@ -722,7 +798,15 @@ def _match_controls(
 def _matching_score(
     *, anchor: Mapping[str, str], control: Mapping[str, str]
 ) -> float:
-    """Return a distance-blind structural matching score."""
+    """Return a distance-blind structural matching score.
+
+    Args:
+        anchor: Anchor (Mapping[str, str]).
+        control: Control record for this comparison.
+
+    Returns:
+        A distance-blind structural matching score.
+    """
 
     member_term = abs(
         math.log2((int(anchor["member_count"]) + 1) / (int(control["member_count"]) + 1))
@@ -750,7 +834,17 @@ def _control_link(
     rank: int,
     score: float,
 ) -> dict[str, Any]:
-    """Return one explicit target-to-control matching record."""
+    """Return one explicit target-to-control matching record.
+
+    Args:
+        anchor: Anchor (Mapping[str, str]).
+        control: Control record for this comparison.
+        rank: Rank (int).
+        score: Score (float).
+
+    Returns:
+        One explicit target-to-control matching record.
+    """
 
     return {
         "run_id": anchor["run_id"],
@@ -783,7 +877,14 @@ def _control_link(
 
 
 def _single_copy_fraction(*, row: Mapping[str, str]) -> float:
-    """Return represented species with exactly one member as a fraction."""
+    """Return represented species with exactly one member as a fraction.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Represented species with exactly one member as a fraction.
+    """
 
     species = int(row["species_count"])
     return int(row["single_copy_species_count"]) / species if species else 0.0
@@ -792,7 +893,14 @@ def _single_copy_fraction(*, row: Mapping[str, str]) -> float:
 def _marker_rows(
     *, plan: BenchmarkPlan
 ) -> tuple[tuple[dict[str, Any], ...], tuple[dict[str, Any], ...]]:
-    """Return enriched marker match and complete audit records."""
+    """Return enriched marker match and complete audit records.
+
+    Args:
+        plan: Plan (BenchmarkPlan).
+
+    Returns:
+        Enriched marker match and complete audit records.
+    """
 
     markers = plan.marker_authority.by_identifier()
     matches = []
@@ -868,7 +976,16 @@ def _cluster_result_rows(
     profiles: Sequence[Mapping[str, Any]],
     distance_summaries: Sequence[Mapping[str, Any]],
 ) -> tuple[dict[str, Any], ...]:
-    """Join selected group structure, profiles and distance summaries."""
+    """Join selected group structure, profiles and distance summaries.
+
+    Args:
+        plan: Plan (BenchmarkPlan).
+        profiles: Benchmark profile definitions for the run.
+        distance_summaries: Distance summaries (Sequence[Mapping[str, Any]]).
+
+    Returns:
+        Per-group statistics with the selected benchmark labels.
+    """
 
     statistics = {
         _group_key(row=row): row
@@ -958,7 +1075,14 @@ def _cluster_result_rows(
 def _metric_values(
     *, cluster_rows: Sequence[Mapping[str, Any]]
 ) -> dict[str, dict[str, float]]:
-    """Return finite metric values by group key."""
+    """Return finite metric values by group key.
+
+    Args:
+        cluster_rows: Cluster rows (Sequence[Mapping[str, Any]]).
+
+    Returns:
+        Finite metric values by group key.
+    """
 
     values: dict[str, dict[str, float]] = {}
     for row in cluster_rows:
@@ -977,7 +1101,15 @@ def _metric_values(
 def _matched_residuals(
     *, plan: BenchmarkPlan, values: Mapping[str, Mapping[str, float]]
 ) -> dict[str, dict[str, float]]:
-    """Return target value minus own matched-control median by metric."""
+    """Return target value minus own matched-control median by metric.
+
+    Args:
+        plan: Plan (BenchmarkPlan).
+        values: Values (Mapping[str, Mapping[str, float]]).
+
+    Returns:
+        Target value minus own matched-control median by metric.
+    """
 
     controls = _controls_by_anchor(plan=plan)
     residuals = {}
@@ -1004,7 +1136,17 @@ def _background_statistics(
     values: Mapping[str, Mapping[str, float]],
     residuals: Mapping[str, Mapping[str, float]],
 ) -> tuple[dict[str, Any], ...]:
-    """Summarise raw and matched-residual cluster distributions."""
+    """Summarise raw and matched-residual cluster distributions.
+
+    Args:
+        run_id: Exact run identifier used to scope the group keys.
+        profiles: Benchmark profile definitions for the run.
+        values: Values (Mapping[str, Mapping[str, float]]).
+        residuals: Residuals (Mapping[str, Mapping[str, float]]).
+
+    Returns:
+        Reference distributions used to place each observation.
+    """
 
     profile_groups, metadata = _profile_groups(profiles=profiles)
     rows = []
@@ -1048,7 +1190,17 @@ def _profile_contrasts(
     residuals: Mapping[str, Mapping[str, float]],
     bootstrap_resamples: int,
 ) -> tuple[dict[str, Any], ...]:
-    """Test planned biological-profile contrasts on matched residuals."""
+    """Test planned biological-profile contrasts on matched residuals.
+
+    Args:
+        run_id: Exact run identifier used to scope the group keys.
+        profiles: Benchmark profile definitions for the run.
+        residuals: Residuals (Mapping[str, Mapping[str, float]]).
+        bootstrap_resamples: Number of bootstrap replicates used to estimate uncertainty.
+
+    Returns:
+        Profile-level contrasts and their uncertainty estimates.
+    """
 
     profile_groups, _ = _profile_groups(profiles=profiles)
     pairs = _planned_profile_pairs(profile_groups=profile_groups)
@@ -1136,7 +1288,18 @@ def _individual_comparisons(
     values: Mapping[str, Mapping[str, float]],
     residuals: Mapping[str, Mapping[str, float]],
 ) -> tuple[dict[str, Any], ...]:
-    """Compare each target cluster against all eligible backgrounds."""
+    """Compare each target cluster against all eligible backgrounds.
+
+    Args:
+        run_id: Exact run identifier used to scope the group keys.
+        plan: Plan (BenchmarkPlan).
+        profiles: Benchmark profile definitions for the run.
+        values: Values (Mapping[str, Mapping[str, float]]).
+        residuals: Residuals (Mapping[str, Mapping[str, float]]).
+
+    Returns:
+        Per-target comparison records in analysis order.
+    """
 
     profile_groups, _ = _profile_groups(profiles=profiles)
     comparison_profiles = [
@@ -1215,7 +1378,21 @@ def _individual_row(
     background: Sequence[float],
     leave_one_out: bool,
 ) -> dict[str, Any]:
-    """Return one exact empirical cluster-to-background comparison."""
+    """Return one exact empirical cluster-to-background comparison.
+
+    Args:
+        run_id: Exact run identifier used to scope the group keys.
+        group: Group (Mapping[str, Any]).
+        background_profile_id: Background profile ID (str).
+        scale: Scale (str).
+        metric: Distance statistic selected for comparison.
+        observed: Observed (float).
+        background: Reference population for the comparison.
+        leave_one_out: Leave one out (bool).
+
+    Returns:
+        One exact empirical cluster-to-background comparison.
+    """
 
     status = (
         "TESTED"
@@ -1275,7 +1452,16 @@ def _classification_rows(
     plan: BenchmarkPlan,
     values: Mapping[str, Mapping[str, float]],
 ) -> tuple[dict[str, Any], ...]:
-    """Classify central divergence and heterogeneity against own controls."""
+    """Classify central divergence and heterogeneity against own controls.
+
+    Args:
+        run_id: Exact run identifier used to scope the group keys.
+        plan: Plan (BenchmarkPlan).
+        values: Values (Mapping[str, Mapping[str, float]]).
+
+    Returns:
+        Classification evidence for each evaluated group.
+    """
 
     controls = _controls_by_anchor(plan=plan)
     lookup = {_group_key(row=row): row for row in plan.target_statistics}
@@ -1336,7 +1522,15 @@ def _classification_rows(
 def _classification(
     *, observed: float | None, background: Sequence[float]
 ) -> tuple[float | str, float | str, str]:
-    """Return background median, percentile and a calibrated class."""
+    """Return background median, percentile and a calibrated class.
+
+    Args:
+        observed: Observed (float | None).
+        background: Reference population for the comparison.
+
+    Returns:
+        Background median, percentile and a calibrated class.
+    """
 
     if observed is None or len(background) < MINIMUM_BACKGROUND_GROUPS:
         return "", "", "INSUFFICIENT"
@@ -1356,7 +1550,14 @@ def _classification(
 def _planned_profile_pairs(
     *, profile_groups: Mapping[str, set[str]]
 ) -> tuple[tuple[str, str], ...]:
-    """Return explicit biological profile contrasts, including E3 categories."""
+    """Return explicit biological profile contrasts, including E3 categories.
+
+    Args:
+        profile_groups: Profile groups (Mapping[str, set[str]]).
+
+    Returns:
+        Explicit biological profile contrasts, including E3 categories.
+    """
 
     pairs = []
     for pair in (
@@ -1384,7 +1585,14 @@ def _planned_profile_pairs(
 def _profile_groups(
     *, profiles: Sequence[Mapping[str, Any]]
 ) -> tuple[dict[str, set[str]], dict[str, tuple[str, str]]]:
-    """Return profile group sets and class labels."""
+    """Return profile group sets and class labels.
+
+    Args:
+        profiles: Benchmark profile definitions for the run.
+
+    Returns:
+        Profile group sets and class labels.
+    """
 
     groups: dict[str, set[str]] = defaultdict(set)
     metadata = {}
@@ -1399,7 +1607,14 @@ def _profile_groups(
 
 
 def _controls_by_anchor(*, plan: BenchmarkPlan) -> dict[str, tuple[str, ...]]:
-    """Return deterministic control group keys by anchor key."""
+    """Return deterministic control group keys by anchor key.
+
+    Args:
+        plan: Plan (BenchmarkPlan).
+
+    Returns:
+        Deterministic control group keys by anchor key.
+    """
 
     controls: dict[str, list[tuple[int, str]]] = defaultdict(list)
     for row in plan.control_links:
@@ -1425,7 +1640,15 @@ def _controls_by_anchor(*, plan: BenchmarkPlan) -> dict[str, tuple[str, ...]]:
 
 
 def _apply_fdr(*, rows: list[dict[str, Any]], p_field: str) -> None:
-    """Apply BH correction independently within each declared family."""
+    """Apply BH correction independently within each declared family.
+
+    Args:
+        rows: Records to process in the supplied order.
+        p_field: Column containing the unadjusted probability.
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     families: dict[str, list[int]] = defaultdict(list)
     for index, row in enumerate(rows):
@@ -1446,7 +1669,17 @@ def _bootstrap_median_difference(
     resamples: int,
     seed_label: Sequence[str],
 ) -> tuple[float, float]:
-    """Return deterministic percentile interval for a median difference."""
+    """Return deterministic percentile interval for a median difference.
+
+    Args:
+        target: Target (Sequence[float]).
+        reference: Reference (Sequence[float]).
+        resamples: Resamples (int).
+        seed_label: Seed label (Sequence[str]).
+
+    Returns:
+        Deterministic percentile interval for a median difference.
+    """
 
     digest = hashlib.sha256("\x1f".join(seed_label).encode("utf-8")).digest()
     generator = random.Random(int.from_bytes(digest[:8], "big"))
@@ -1463,7 +1696,14 @@ def _bootstrap_median_difference(
 
 
 def _categories(*, value: str) -> tuple[str, ...]:
-    """Return conservative distinct category labels from catalogue text."""
+    """Return conservative distinct category labels from catalogue text.
+
+    Args:
+        value: Value (str).
+
+    Returns:
+        Conservative distinct category labels from catalogue text.
+    """
 
     labels = {
         label.strip()
@@ -1475,13 +1715,28 @@ def _categories(*, value: str) -> tuple[str, ...]:
 
 
 def _profile_values(*, rows: Iterable[Mapping[str, Any]], field: str) -> str:
-    """Return sorted semicolon-delimited profile values."""
+    """Return sorted semicolon-delimited profile values.
+
+    Args:
+        rows: Records to process in the supplied order.
+        field: Field (str).
+
+    Returns:
+        Sorted semicolon-delimited profile values.
+    """
 
     return ";".join(sorted({str(row[field]) for row in rows if row.get(field)}))
 
 
 def _optional_float(*, value: Any) -> float | None:
-    """Return a finite float or ``None`` for an empty/non-finite value."""
+    """Return a finite float or ``None`` for an empty/non-finite value.
+
+    Args:
+        value: Value.
+
+    Returns:
+        A finite float or ``None`` for an empty/non-finite value.
+    """
 
     if value in {None, ""}:
         return None
@@ -1490,7 +1745,15 @@ def _optional_float(*, value: Any) -> float | None:
 
 
 def _quantile(*, values: Sequence[float], fraction: float) -> float:
-    """Return a linearly interpolated quantile from sorted finite values."""
+    """Return a linearly interpolated quantile from sorted finite values.
+
+    Args:
+        values: Values (Sequence[float]).
+        fraction: Fraction (float).
+
+    Returns:
+        A linearly interpolated quantile from sorted finite values.
+    """
 
     if not values:
         raise ValueError("values must not be empty.")
@@ -1504,7 +1767,14 @@ def _quantile(*, values: Sequence[float], fraction: float) -> float:
 
 
 def _group_key(*, row: Mapping[str, Any]) -> str:
-    """Return one collision-safe group key."""
+    """Return one collision-safe group key.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        One collision-safe group key.
+    """
 
     return "|".join(
         (

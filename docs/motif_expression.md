@@ -48,7 +48,64 @@ non-matching sequence evidence. Sequence coverage is displayed separately.
 
 Exact mode is the default. Regex mode is off until the user enables it. Regex patterns use
 DuckDB's RE2-compatible engine over upper-case amino-acid sequences. C-terminal regex mode
-adds an end anchor unless the expression already ends in `$` or `\Z`.
+anchors the entire expression, including alternatives. Both `# Protein-motif conservation and RNA-seq evidence
+
+## Scientific question
+
+This workflow identifies OrthoFinder groups containing proteins that match a user-defined
+sequence pattern and asks how broadly that pattern and transcript evidence are distributed
+across the sampled phylogeny. The default pilot question is whether proteins ending in
+asparagine (`N`) occur in broadly conserved plant groups that could justify experimental
+testing as candidate Cereblon substrates. The implementation is deliberately generic:
+
+- the exact C-terminal suffix can contain any canonical amino-acid sequence;
+- regular expressions can be enabled explicitly and searched anywhere in a protein or
+  anchored at the C-terminus;
+- either root/child hierarchical orthogroups or original flat orthogroups can be queried;
+- primary, required-comparison and excluded lineages are selected from reviewed taxonomy;
+- RNA-seq evidence is attached without labelling any protein as a Cereblon substrate.
+
+A matching motif, orthology and RNA-seq evidence can prioritise pilot experiments. None of
+them demonstrates Cereblon binding, ubiquitination, protein accumulation or degradation.
+
+## Sequence authority and search denominator
+
+The DuckDB `protein_sequences` relation is constructed from the same completed OrthoFinder
+run as the group tables. `WorkingDirectory/SequenceIDs.txt` supplies the exact internal,
+species and published member identifiers; `WorkingDirectory/Species*.fa` supplies the
+sequences. Publication fails unless every identifier reconciles to exactly one sequence.
+Each protein is stored once, rather than duplicated across every HOG hierarchy level.
+The viewer remains compatible with the external Parquet sequence sidecars produced for
+older schema-4 resources.
+
+Resource construction streams the FASTA authority directly into typed Parquet batches of
+at most 25,000 proteins. It does not retain the complete 1.4-million-protein sequence set,
+a duplicate list of Python records and one monolithic Arrow table at the same time. RNA-seq
+integration is deliberately completed before this sequence publication stage so native
+Arrow allocator memory cannot raise the expression analysis's starting resident set.
+
+The app distinguishes four quantities:
+
+1. all published members of the selected group;
+2. members with an assessable sequence;
+3. assessed members belonging to the selected primary species set; and
+4. primary-set members matching the active search.
+
+The protein conservation fraction is item 4 divided by item 3. The species conservation
+fraction is primary species with at least one match divided by primary species with at
+least one assessed sequence. Missing sequences remain unavailable and never count as
+non-matching sequence evidence. Sequence coverage is displayed separately.
+
+Exact mode is the default. Regex mode is off until the user enables it. Regex patterns use
+DuckDB's RE2-compatible engine over upper-case amino-acid sequences. C-terminal regex mode
+ and a final `\Z` are
+accepted. Patterns which match empty input or cannot be compiled in RE2 are rejected.
+Species and taxon filters precede ranking and truncation, and the viewer reports the
+number of qualifying groups before the display limit.
+
+Use [reference-relative terminal comparisons](../README.md#is-there-a-c-terminal-extension)
+for candidate overhangs. Displaying a tail or changing its width never changes the search
+or the set used for the conservation fractions.
 
 ## RNA-seq input authority
 

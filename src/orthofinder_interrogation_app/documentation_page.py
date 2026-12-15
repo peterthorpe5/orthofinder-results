@@ -1514,6 +1514,9 @@ def render_page_guidance(*, key: str) -> None:
     Args:
         key: Stable page-guidance key.
 
+    Returns:
+        None. Updates the current Streamlit view.
+
     Raises:
         RuntimeError: If Streamlit is unavailable.
         InputValidationError: If the key is unknown.
@@ -1712,6 +1715,9 @@ def render_methods_page(*, resource: ResourceIdentity) -> None:
     Args:
         resource: Validated immutable resource identity.
 
+    Returns:
+        None. Updates the current Streamlit view.
+
     Raises:
         RuntimeError: If Streamlit is unavailable.
     """
@@ -1792,6 +1798,9 @@ def render_methods_page(*, resource: ResourceIdentity) -> None:
 
 def render_glossary_page() -> None:
     """Render a searchable and fully downloadable application glossary.
+
+    Returns:
+        None. Updates the current Streamlit view.
 
     Raises:
         RuntimeError: If Streamlit is unavailable.

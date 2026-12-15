@@ -45,14 +45,28 @@ class NodeVisual:
 
 
 def coverage_tree_layout(*, tree: CoverageTree) -> tuple[TreePosition, ...]:
-    """Return deterministic rooted rectangular-tree coordinates."""
+    """Return deterministic rooted rectangular-tree coordinates.
+
+    Args:
+        tree: Tree (CoverageTree).
+
+    Returns:
+        Deterministic rooted rectangular-tree coordinates.
+    """
 
     children = tree.children_by_id
     nodes = tree.node_by_id
     leaf_order: list[str] = []
 
     def visit(taxon_id: str) -> None:
-        """Append displayed leaves in stable depth-first order."""
+        """Append displayed leaves in stable depth-first order.
+
+        Args:
+            taxon_id: NCBI identifier of the focal taxon.
+
+        Returns:
+            None. The operation completes in place.
+        """
 
         if not children.get(taxon_id):
             leaf_order.append(taxon_id)
@@ -66,7 +80,14 @@ def coverage_tree_layout(*, tree: CoverageTree) -> tuple[TreePosition, ...]:
     y_by_id = {taxon_id: float(index) for index, taxon_id in enumerate(leaf_order)}
 
     def assign_internal(taxon_id: str) -> float:
-        """Assign internal nodes to the mean of direct-child positions."""
+        """Assign internal nodes to the mean of direct-child positions.
+
+        Args:
+            taxon_id: NCBI identifier of the focal taxon.
+
+        Returns:
+            Coordinate assigned to the current internal node.
+        """
 
         child_ids = children.get(taxon_id, ())
         if not child_ids:
@@ -95,7 +116,14 @@ def coverage_tree_layout(*, tree: CoverageTree) -> tuple[TreePosition, ...]:
 
 
 def coverage_tree_figure(*, tree: CoverageTree) -> "go.Figure":
-    """Build an interactive taxonomy tree with accessible orthogonal states."""
+    """Build an interactive taxonomy tree with accessible orthogonal states.
+
+    Args:
+        tree: Tree (CoverageTree).
+
+    Returns:
+        An interactive taxonomy tree with accessible orthogonal states.
+    """
 
     try:
         import plotly.graph_objects as go
@@ -178,7 +206,14 @@ def coverage_tree_figure(*, tree: CoverageTree) -> "go.Figure":
 
 
 def style_records(*, tree: CoverageTree) -> tuple[dict[str, Any], ...]:
-    """Return one visual-style audit row per displayed taxon."""
+    """Return one visual-style audit row per displayed taxon.
+
+    Args:
+        tree: Tree (CoverageTree).
+
+    Returns:
+        One visual-style audit row per displayed taxon.
+    """
 
     records = []
     for node in tree.nodes:
@@ -204,7 +239,14 @@ def style_records(*, tree: CoverageTree) -> tuple[dict[str, Any], ...]:
 
 
 def tree_to_svg(*, tree: CoverageTree) -> bytes:
-    """Render a self-contained deterministic SVG with an accessible legend."""
+    """Render a self-contained deterministic SVG with an accessible legend.
+
+    Args:
+        tree: Tree (CoverageTree).
+
+    Returns:
+        A self-contained deterministic SVG with an accessible legend.
+    """
 
     positions = {row.taxon_id: row for row in coverage_tree_layout(tree=tree)}
     nodes = tree.node_by_id
@@ -285,7 +327,14 @@ def tree_to_svg(*, tree: CoverageTree) -> bytes:
 
 
 def tree_to_pdf(*, tree: CoverageTree) -> bytes:
-    """Render a dependency-free deterministic one-page vector PDF."""
+    """Render a dependency-free deterministic one-page vector PDF.
+
+    Args:
+        tree: Tree (CoverageTree).
+
+    Returns:
+        A dependency-free deterministic one-page vector PDF.
+    """
 
     positions = {row.taxon_id: row for row in coverage_tree_layout(tree=tree)}
     nodes = tree.node_by_id
@@ -337,13 +386,27 @@ def tree_to_pdf(*, tree: CoverageTree) -> bytes:
 
 
 def _leaf_ids(*, tree: CoverageTree) -> tuple[str, ...]:
-    """Return displayed leaves in deterministic depth-first order."""
+    """Return displayed leaves in deterministic depth-first order.
+
+    Args:
+        tree: Tree (CoverageTree).
+
+    Returns:
+        Displayed leaves in deterministic depth-first order.
+    """
 
     children = tree.children_by_id
     leaves: list[str] = []
 
     def visit(taxon_id: str) -> None:
-        """Append terminal displayed nodes recursively."""
+        """Append terminal displayed nodes recursively.
+
+        Args:
+            taxon_id: NCBI identifier of the focal taxon.
+
+        Returns:
+            None. The operation completes in place.
+        """
 
         if not children.get(taxon_id):
             leaves.append(taxon_id)
@@ -356,7 +419,14 @@ def _leaf_ids(*, tree: CoverageTree) -> tuple[str, ...]:
 
 
 def _node_visual(*, node: TaxonCoverage) -> NodeVisual:
-    """Return colour-plus-shape semantics for one node."""
+    """Return colour-plus-shape semantics for one node.
+
+    Args:
+        node: Node (TaxonCoverage).
+
+    Returns:
+        Colour-plus-shape semantics for one node.
+    """
 
     coverage = {
         "REPRESENTED_IN_INPUT": (_GREEN, "circle", "Represented in input"),
@@ -378,7 +448,14 @@ def _node_visual(*, node: TaxonCoverage) -> NodeVisual:
 
 
 def _edge_visual(*, node: TaxonCoverage) -> tuple[str, float, str]:
-    """Return incoming branch colour, width and dash style."""
+    """Return incoming branch colour, width and dash style.
+
+    Args:
+        node: Node (TaxonCoverage).
+
+    Returns:
+        Incoming branch colour, width and dash style.
+    """
 
     if node.is_excluded or node.selection_state == "EXCLUDED_BY_CLADE":
         return _RED, 2.8, "dash"
@@ -390,7 +467,14 @@ def _edge_visual(*, node: TaxonCoverage) -> tuple[str, float, str]:
 
 
 def _plotly_symbol(*, visual: NodeVisual) -> str:
-    """Translate renderer-neutral node shapes to Plotly symbols."""
+    """Translate renderer-neutral node shapes to Plotly symbols.
+
+    Args:
+        visual: Visual (NodeVisual).
+
+    Returns:
+        Plotly marker name for this node state.
+    """
 
     return {
         "circle": "circle",
@@ -402,7 +486,17 @@ def _plotly_symbol(*, visual: NodeVisual) -> str:
 
 
 def _svg_marker(*, x: float, y: float, visual: NodeVisual, size: float) -> str:
-    """Return one escaped SVG marker carrying colour and shape semantics."""
+    """Return one escaped SVG marker carrying colour and shape semantics.
+
+    Args:
+        x: X (float).
+        y: Y (float).
+        visual: Visual (NodeVisual).
+        size: Size (float).
+
+    Returns:
+        One escaped SVG marker carrying colour and shape semantics.
+    """
 
     dash = ' stroke-dasharray="3 2"' if visual.outline_style == "dashed" else ""
     common = (
@@ -424,7 +518,11 @@ def _svg_marker(*, x: float, y: float, visual: NodeVisual, size: float) -> str:
 
 
 def _legend_visuals() -> tuple[tuple[str, NodeVisual], ...]:
-    """Return canonical exported legend entries."""
+    """Return canonical exported legend entries.
+
+    Returns:
+        Canonical exported legend entries.
+    """
 
     return (
         ("Represented input", NodeVisual(_GREEN, _DARK, "circle", 1.2, "solid", "")),
@@ -443,7 +541,14 @@ def _legend_visuals() -> tuple[tuple[str, NodeVisual], ...]:
 
 
 def _hex_rgb(*, value: str) -> tuple[float, float, float]:
-    """Convert a validated hexadecimal colour to PDF RGB fractions."""
+    """Convert a validated hexadecimal colour to PDF RGB fractions.
+
+    Args:
+        value: Value (str).
+
+    Returns:
+        Red, green and blue channel values, in that order.
+    """
 
     if len(value) != 7 or not value.startswith("#"):
         raise InputValidationError(f"Unsupported renderer colour: {value}")
@@ -455,7 +560,16 @@ def _hex_rgb(*, value: str) -> tuple[float, float, float]:
 
 
 def _pdf_marker(*, x: float, y: float, visual: NodeVisual) -> tuple[str, ...]:
-    """Return vector PDF drawing commands for one small accessible marker."""
+    """Return vector PDF drawing commands for one small accessible marker.
+
+    Args:
+        x: X (float).
+        y: Y (float).
+        visual: Visual (NodeVisual).
+
+    Returns:
+        Vector PDF drawing commands for one small accessible marker.
+    """
 
     fill = _hex_rgb(value=visual.fill_colour)
     line = _hex_rgb(value=visual.outline_colour)
@@ -490,7 +604,14 @@ def _pdf_marker(*, x: float, y: float, visual: NodeVisual) -> tuple[str, ...]:
 
 
 def _pdf_text(*, value: str) -> str:
-    """Escape one bounded PDF literal string."""
+    """Escape one bounded PDF literal string.
+
+    Args:
+        value: Value (str).
+
+    Returns:
+        Escaped text suitable for a PDF string literal.
+    """
 
     return value.encode("latin-1", errors="replace").decode("latin-1").replace(
         "\\", "\\\\"
@@ -498,7 +619,14 @@ def _pdf_text(*, value: str) -> str:
 
 
 def _minimal_pdf(*, content: bytes) -> bytes:
-    """Wrap a vector content stream in a deterministic standards-valid PDF."""
+    """Wrap a vector content stream in a deterministic standards-valid PDF.
+
+    Args:
+        content: Content (bytes).
+
+    Returns:
+        A complete PDF document encoded as bytes.
+    """
 
     objects = (
         b"<< /Type /Catalog /Pages 2 0 R >>",

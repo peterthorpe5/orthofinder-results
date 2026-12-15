@@ -97,6 +97,9 @@ def render_evolutionary_views(
         resource: Validated immutable resource identity.
         service: Optional read-only DuckDB service used by the full explorer.
         cache_dir: Optional persistent analysis sidecar outside the resource.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
 
     catalog = _load_catalog(resource=resource)
@@ -137,6 +140,9 @@ def render_selected_group_visualisations(
         cache_dir: Persistent analysis sidecar outside the resource.
         key: Exact selected cluster.
         focus_member: Canonical protein identifier to include and highlight.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
 
     if key.run_id != service.resource.run_id:
@@ -167,7 +173,18 @@ def _render_group_analysis(
     key: GroupKey,
     focus_member: str = "",
 ) -> None:
-    """Load and render a selected cluster with optional protein focus."""
+    """Load and render a selected cluster with optional protein focus.
+
+    Args:
+        service: Read-only query service bound to the current run.
+        cache_dir: Directory for reusable results outside the published resource.
+        catalog: Catalog (VisualisationCatalog | None).
+        key: Exact run, authority, node and group identifier.
+        focus_member: Focus member (str).
+
+    Returns:
+        None.
+    """
 
     from .workbench_page import open_group_workbench
 
@@ -241,7 +258,17 @@ def _render_group_analysis(
 def _cached_catalog(
     *, report_path: str, expected_run_id: str, size: int, modified_ns: int
 ) -> VisualisationCatalog:
-    """Cache a report catalogue while including immutable file identity in its key."""
+    """Cache a report catalogue while including immutable file identity in its key.
+
+    Args:
+        report_path: Report path (str).
+        expected_run_id: Run identifier required by the calling resource.
+        size: Size (int).
+        modified_ns: Modification timestamp in nanoseconds used to invalidate cached data.
+
+    Returns:
+        VisualisationCatalog: Cached catalog.
+    """
 
     del size, modified_ns
     return load_visualisation_catalog(
@@ -250,7 +277,14 @@ def _cached_catalog(
 
 
 def _load_catalog(*, resource: Any) -> VisualisationCatalog | None:
-    """Return a validated optional report catalogue with visible failures."""
+    """Return a validated optional report catalogue with visible failures.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+
+    Returns:
+        A validated optional report catalogue with visible failures.
+    """
 
     if resource.report_path is None:
         return None
@@ -272,7 +306,15 @@ def _load_catalog(*, resource: Any) -> VisualisationCatalog | None:
 def _render_report_only(
     *, resource: Any, catalog: VisualisationCatalog | None
 ) -> None:
-    """Retain the report-only API used by small integrations and fallback tests."""
+    """Retain the report-only API used by small integrations and fallback tests.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+        catalog: Catalog (VisualisationCatalog | None).
+
+    Returns:
+        None.
+    """
 
     st.header("Evolutionary views")
     render_page_guidance(key="cluster_explorer")
@@ -318,7 +360,15 @@ def _render_report_only(
 def _select_group(
     *, service: OrthoFinderQueryService, catalog: VisualisationCatalog | None
 ) -> GroupKey | None:
-    """Render compact precomputed/manual group controls and retain one active key."""
+    """Render compact precomputed/manual group controls and retain one active key.
+
+    Args:
+        service: Read-only query service bound to the current run.
+        catalog: Catalog (VisualisationCatalog | None).
+
+    Returns:
+        Compact precomputed/manual group controls and retain one active key.
+    """
 
     stored = _state_group()
     precomputed = _catalog_keys(catalog=catalog, run_id=service.resource.run_id)
@@ -390,7 +440,15 @@ def _select_group(
 def _catalog_keys(
     *, catalog: VisualisationCatalog | None, run_id: str
 ) -> tuple[GroupKey, ...]:
-    """Convert valid report composite keys to group models."""
+    """Convert valid report composite keys to group models.
+
+    Args:
+        catalog: Catalog (VisualisationCatalog | None).
+        run_id: Exact run identifier used to scope the group keys.
+
+    Returns:
+        Composite keys identifying the groups in the catalogue.
+    """
 
     if catalog is None:
         return ()
@@ -416,7 +474,16 @@ def _render_analysis(
     nearest_neighbours: int,
     focus_member: str = "",
 ) -> None:
-    """Render every linked cluster view from one exact analysis record."""
+    """Render every linked cluster view from one exact analysis record.
+
+    Args:
+        analysis: Group analysis containing the available evidence.
+        nearest_neighbours: Upper bound on neighbours retained per protein.
+        focus_member: Focus member (str).
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     entry = analysis.visual_entry
     _render_distance_scope(entry=entry)
@@ -522,7 +589,16 @@ def _render_analysis(
 def _render_force_network(
     *, entry: dict[str, Any], linked: frozenset[str], nearest_neighbours: int
 ) -> None:
-    """Render the promoted draggable topology and a static alternative."""
+    """Render the promoted draggable topology and a static alternative.
+
+    Args:
+        entry: Individual record to process in this step.
+        linked: Linked (frozenset[str]).
+        nearest_neighbours: Upper bound on neighbours retained per protein.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.write(
         "Use this view to inspect local neighbourhoods and disconnected regions. Node "
@@ -584,7 +660,16 @@ def _render_dispersion(
     member_rows: tuple[dict[str, Any], ...],
     linked: frozenset[str],
 ) -> None:
-    """Render complementary exact-distance dispersion summaries."""
+    """Render complementary exact-distance dispersion summaries.
+
+    Args:
+        analysis: Group analysis containing the available evidence.
+        member_rows: Member rows (tuple[dict[str, Any], ...]).
+        linked: Linked (frozenset[str]).
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.write(
         "These views show whether exact pair distances form a tight, broad or multi-scale "
@@ -683,7 +768,16 @@ def _render_dispersion(
 def _render_enhanced_pcoa(
     *, entry: dict[str, Any], geometry: Any, linked: frozenset[str]
 ) -> None:
-    """Render original, selectable-axis and rotatable 3D PCoA diagnostics."""
+    """Render original, selectable-axis and rotatable 3D PCoA diagnostics.
+
+    Args:
+        entry: Individual record to process in this step.
+        geometry: Geometry.
+        linked: Linked (frozenset[str]).
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.write(
         "PCoA approximates every exact pair distance with two or three plotting axes. "
@@ -801,6 +895,9 @@ def _render_focused_protein_distances(
     Args:
         analysis: Validated shared cluster analysis.
         focus_member: Canonical protein identifier selected by the search page.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
 
     rows = _focused_distance_rows(
@@ -909,7 +1006,14 @@ def _focused_distance_rows(
 
 
 def _render_pair_table(*, analysis: GroupAnalysis) -> None:
-    """Render, filter and export actual member-to-member distances."""
+    """Render, filter and export actual member-to-member distances.
+
+    Args:
+        analysis: Group analysis containing the available evidence.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     controls = st.columns(3)
     st.write(
@@ -973,7 +1077,17 @@ def _filter_distance_rows(
     species: tuple[str, ...],
     pair_scope: str,
 ) -> tuple[dict[str, Any], ...]:
-    """Apply literal endpoint, species and within/between pair filters."""
+    """Apply literal endpoint, species and within/between pair filters.
+
+    Args:
+        rows: Records to process in the supplied order.
+        member_text: Member text (str).
+        species: Species labels in the current analysis.
+        pair_scope: Pair scope (str).
+
+    Returns:
+        Only the distance rows meeting the current selection.
+    """
 
     if pair_scope not in {"All pairs", "Within species", "Between species"}:
         raise InputValidationError(f"Unsupported pair scope: {pair_scope}")
@@ -996,7 +1110,14 @@ def _filter_distance_rows(
 
 
 def _comparison_control(*, key: GroupKey) -> None:
-    """Add one exact group to the two-to-twelve comparison workspace."""
+    """Add one exact group to the two-to-twelve comparison workspace.
+
+    Args:
+        key: Exact run, authority, node and group identifier.
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     basket = _comparison_keys()
     if key in basket:
@@ -1008,7 +1129,11 @@ def _comparison_control(*, key: GroupKey) -> None:
 
 
 def _state_group() -> GroupKey | None:
-    """Return the active group from safe primitive Streamlit state."""
+    """Return the active group from safe primitive Streamlit state.
+
+    Returns:
+        The active group from safe primitive Streamlit state.
+    """
 
     raw = st.session_state.get(ACTIVE_GROUP_STATE)
     if not isinstance(raw, dict):
@@ -1020,13 +1145,24 @@ def _state_group() -> GroupKey | None:
 
 
 def _store_active_group(*, key: GroupKey) -> None:
-    """Store one active group using serialisable exact fields."""
+    """Store one active group using serialisable exact fields.
+
+    Args:
+        key: Exact run, authority, node and group identifier.
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     st.session_state[ACTIVE_GROUP_STATE] = _key_record(key=key)
 
 
 def _comparison_keys() -> tuple[GroupKey, ...]:
-    """Return valid unique comparison groups from Streamlit state."""
+    """Return valid unique comparison groups from Streamlit state.
+
+    Returns:
+        Valid unique comparison groups from Streamlit state.
+    """
 
     raw = st.session_state.get(COMPARISON_STATE, [])
     if not isinstance(raw, list):
@@ -1050,7 +1186,14 @@ def _comparison_keys() -> tuple[GroupKey, ...]:
 
 
 def _store_comparison_keys(*, keys: tuple[GroupKey, ...]) -> None:
-    """Persist a bounded deduplicated comparison workspace."""
+    """Persist a bounded deduplicated comparison workspace.
+
+    Args:
+        keys: Keys (tuple[GroupKey, ...]).
+
+    Returns:
+        None.
+    """
 
     unique = tuple(dict.fromkeys(keys))
     if len(unique) > 12:
@@ -1059,7 +1202,14 @@ def _store_comparison_keys(*, keys: tuple[GroupKey, ...]) -> None:
 
 
 def _key_record(*, key: GroupKey) -> dict[str, str]:
-    """Return a serialisable exact group-key record."""
+    """Return a serialisable exact group-key record.
+
+    Args:
+        key: Exact run, authority, node and group identifier.
+
+    Returns:
+        A serialisable exact group-key record.
+    """
 
     return {
         "run_id": key.run_id,
@@ -1070,13 +1220,27 @@ def _key_record(*, key: GroupKey) -> dict[str, str]:
 
 
 def _state_token(*, key: GroupKey) -> str:
-    """Return a stable Streamlit widget token for one group."""
+    """Return a stable Streamlit widget token for one group.
+
+    Args:
+        key: Exact run, authority, node and group identifier.
+
+    Returns:
+        A stable Streamlit widget token for one group.
+    """
 
     return "_".join((key.group_type, key.hierarchy_node or "ROOT", key.group_id))
 
 
 def _render_distance_scope(*, entry: dict[str, Any]) -> None:
-    """Render sample size, exact pair count and distance compactness."""
+    """Render sample size, exact pair count and distance compactness.
+
+    Args:
+        entry: Individual record to process in this step.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     summary = _required_mapping(entry=entry, key="distanceSummary")
     columns = st.columns(6)
@@ -1135,7 +1299,15 @@ def _render_distance_scope(*, entry: dict[str, Any]) -> None:
 
 
 def _render_pcoa(*, entry: dict[str, Any], linked: frozenset[str]) -> None:
-    """Render the original PCoA with conservative quality diagnostics."""
+    """Render the original PCoA with conservative quality diagnostics.
+
+    Args:
+        entry: Individual record to process in this step.
+        linked: Linked (frozenset[str]).
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     projection = _required_mapping(entry=entry, key="distanceProjection")
     if projection.get("status") != "COMPLETE_DISTANCE_PCOA_2D":
@@ -1187,7 +1359,14 @@ def _render_pcoa(*, entry: dict[str, Any], linked: frozenset[str]) -> None:
 
 
 def _render_shepard(*, entry: dict[str, Any]) -> None:
-    """Render the deterministic Shepard diagnostic."""
+    """Render the deterministic Shepard diagnostic.
+
+    Args:
+        entry: Individual record to process in this step.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     projection = _required_mapping(entry=entry, key="distanceProjection")
     try:
@@ -1212,7 +1391,15 @@ def _render_shepard(*, entry: dict[str, Any]) -> None:
 
 
 def _render_phylogram(*, entry: dict[str, Any], linked: frozenset[str]) -> None:
-    """Render the pruned branch-length gene-tree view."""
+    """Render the pruned branch-length gene-tree view.
+
+    Args:
+        entry: Individual record to process in this step.
+        linked: Linked (frozenset[str]).
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     tree = _required_mapping(entry=entry, key="phylogram")
     st.write(
@@ -1253,7 +1440,15 @@ def _render_phylogram(*, entry: dict[str, Any], linked: frozenset[str]) -> None:
 
 
 def _render_matrix(*, entry: dict[str, Any], linked: frozenset[str]) -> None:
-    """Render the exact matrix with optional linked-selection subsetting."""
+    """Render the exact matrix with optional linked-selection subsetting.
+
+    Args:
+        entry: Individual record to process in this step.
+        linked: Linked (frozenset[str]).
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.write(
         "Each heatmap cell is one exact pair distance. Use this quantitative view to "
@@ -1289,7 +1484,16 @@ def _render_matrix(*, entry: dict[str, Any], linked: frozenset[str]) -> None:
 def _render_topology(
     *, entry: dict[str, Any], linked: frozenset[str], nearest_neighbours: int
 ) -> None:
-    """Render a static nearest-neighbour topology fallback."""
+    """Render a static nearest-neighbour topology fallback.
+
+    Args:
+        entry: Individual record to process in this step.
+        linked: Linked (frozenset[str]).
+        nearest_neighbours: Upper bound on neighbours retained per protein.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.write(
         "This static view preserves nearest-neighbour connections but not quantitative "
@@ -1319,7 +1523,15 @@ def _render_topology(
 def _render_selected_members(
     *, members: tuple[dict[str, Any], ...], linked: frozenset[str]
 ) -> None:
-    """Render and export displayed or linked member records."""
+    """Render and export displayed or linked member records.
+
+    Args:
+        members: Protein members in the current group.
+        linked: Linked (frozenset[str]).
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     visible = tuple(
         row for row in members if not linked or str(row["member_id"]) in linked
@@ -1347,7 +1559,14 @@ def _render_selected_members(
 
 
 def _members(*, entry: dict[str, Any]) -> tuple[dict[str, str], ...]:
-    """Return validated concise displayed memberships."""
+    """Return validated concise displayed memberships.
+
+    Args:
+        entry: Individual record to process in this step.
+
+    Returns:
+        Validated concise displayed memberships.
+    """
 
     raw_members = entry.get("members")
     if not isinstance(raw_members, list):
@@ -1365,7 +1584,14 @@ def _members(*, entry: dict[str, Any]) -> tuple[dict[str, str], ...]:
 
 
 def _display_member_dispersion_row(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return readable per-protein distance-summary headings."""
+    """Return readable per-protein distance-summary headings.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Readable per-protein distance-summary headings.
+    """
 
     return {
         "Protein ID": row["member_id"],
@@ -1381,7 +1607,14 @@ def _display_member_dispersion_row(*, row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _display_species_dispersion_row(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return readable species-pair distance-summary headings."""
+    """Return readable species-pair distance-summary headings.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Readable species-pair distance-summary headings.
+    """
 
     return {
         "Species A": row["species_a"],
@@ -1397,7 +1630,14 @@ def _display_species_dispersion_row(*, row: Mapping[str, Any]) -> dict[str, Any]
 
 
 def _display_pair_distance_row(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return readable pair-distance headings while retaining optional site fields."""
+    """Return readable pair-distance headings while retaining optional site fields.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Readable pair-distance headings while retaining optional site fields.
+    """
 
     return {
         "Protein A": row["member_a"],
@@ -1413,7 +1653,14 @@ def _display_pair_distance_row(*, row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _display_member_row(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return concise readable fields for one analysed protein."""
+    """Return concise readable fields for one analysed protein.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Concise readable fields for one analysed protein.
+    """
 
     return {
         "Protein ID": row["member_id"],
@@ -1422,7 +1669,14 @@ def _display_member_row(*, row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _column_config(*, descriptions: Mapping[str, str]) -> dict[str, Any]:
-    """Return Streamlit column definitions with hoverable help descriptions."""
+    """Return Streamlit column definitions with hoverable help descriptions.
+
+    Args:
+        descriptions: Help text keyed by displayed column name.
+
+    Returns:
+        Streamlit column definitions with hoverable help descriptions.
+    """
 
     return {
         label: st.column_config.Column(label=label, help=description)
@@ -1431,7 +1685,15 @@ def _column_config(*, descriptions: Mapping[str, str]) -> dict[str, Any]:
 
 
 def _required_mapping(*, entry: Mapping[str, Any], key: str) -> dict[str, Any]:
-    """Return a required nested visual record."""
+    """Return a required nested visual record.
+
+    Args:
+        entry: Individual record to process in this step.
+        key: Stable component key for this view.
+
+    Returns:
+        A required nested visual record.
+    """
 
     value = entry.get(key)
     if not isinstance(value, dict):
@@ -1440,7 +1702,14 @@ def _required_mapping(*, entry: Mapping[str, Any], key: str) -> dict[str, Any]:
 
 
 def _format_optional(value: object) -> str:
-    """Format an optional finite numeric diagnostic."""
+    """Format an optional finite numeric diagnostic.
+
+    Args:
+        value: Value (object).
+
+    Returns:
+        An optional finite numeric diagnostic.
+    """
 
     if value is None or value == "":
         return "Unavailable"
@@ -1448,7 +1717,14 @@ def _format_optional(value: object) -> str:
 
 
 def _format_percent(value: object) -> str:
-    """Format a fractional diagnostic as a percentage."""
+    """Format a fractional diagnostic as a percentage.
+
+    Args:
+        value: Value (object).
+
+    Returns:
+        A fractional diagnostic as a percentage.
+    """
 
     if value is None or value == "":
         return "Unavailable"

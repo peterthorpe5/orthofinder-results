@@ -58,7 +58,14 @@ def benchmark_class_label(*, profile_classes: str) -> str:
 
 
 def _readable_code(*, value: str) -> str:
-    """Make an unfamiliar controlled code readable without discarding its text."""
+    """Make an unfamiliar controlled code readable without discarding its text.
+
+    Args:
+        value: Value (str).
+
+    Returns:
+        Display text for the stored status code.
+    """
 
     text = str(value).replace("::", " — ").replace("_", " ").strip()
     return text or "Unlabelled profile"

@@ -70,12 +70,20 @@ class BenchmarkAuthority:
 
     @property
     def enabled_records(self) -> tuple[BenchmarkMarker, ...]:
-        """Return enabled records in deterministic order."""
+        """Return enabled records in deterministic order.
+
+        Returns:
+            Enabled records in deterministic order.
+        """
 
         return tuple(record for record in self.records if record.enabled)
 
     def to_focus_authority(self) -> FocusProteinAuthority:
-        """Return an exact-identifier authority accepted by group selection."""
+        """Return an exact-identifier authority accepted by group selection.
+
+        Returns:
+            An exact-identifier authority accepted by group selection.
+        """
 
         return FocusProteinAuthority(
             records=tuple(
@@ -101,7 +109,11 @@ class BenchmarkAuthority:
         )
 
     def by_identifier(self) -> dict[str, BenchmarkMarker]:
-        """Return exact protein identifier to marker metadata."""
+        """Return exact protein identifier to marker metadata.
+
+        Returns:
+            Exact protein identifier to marker metadata.
+        """
 
         return {record.protein_identifier: record for record in self.records}
 
@@ -233,7 +245,15 @@ def read_benchmark_authority(*, path: Path) -> BenchmarkAuthority:
 
 
 def _validate_row(*, row: dict[str, str], line_number: int) -> None:
-    """Validate required text and controlled class fields for one row."""
+    """Validate required text and controlled class fields for one row.
+
+    Args:
+        row: One record keyed by source column name.
+        line_number: One-based source line for diagnostics.
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     required = (
         "marker_id",
@@ -274,7 +294,15 @@ def _validate_row(*, row: dict[str, str], line_number: int) -> None:
 
 
 def _enabled(*, value: str, line_number: int) -> bool:
-    """Return a controlled boolean value from one authority row."""
+    """Return a controlled boolean value from one authority row.
+
+    Args:
+        value: Value (str).
+        line_number: One-based source line for diagnostics.
+
+    Returns:
+        A controlled boolean value from one authority row.
+    """
 
     folded = value.casefold()
     if folded in {"true", "1", "yes"}:
@@ -287,7 +315,14 @@ def _enabled(*, value: str, line_number: int) -> bool:
 
 
 def _source_label(*, record: BenchmarkMarker) -> str:
-    """Return a compact source label without losing DOI provenance."""
+    """Return a compact source label without losing DOI provenance.
+
+    Args:
+        record: Individual record to process in this step.
+
+    Returns:
+        A compact source label without losing DOI provenance.
+    """
 
     parts = [record.source_title]
     if record.source_doi:

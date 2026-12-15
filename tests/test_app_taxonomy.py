@@ -372,7 +372,9 @@ def test_results_feb26_example_mapping_is_complete_and_auditable() -> None:
 
     path = (
         Path(__file__).resolve().parents[1]
-        / "examples"
+        / "src"
+        / "orthofinder_interrogation_app"
+        / "data"
         / "results_feb26_ncbi_taxonomy_mapping_20260907.tsv"
     )
     with path.open(encoding="utf-8", newline="") as handle:

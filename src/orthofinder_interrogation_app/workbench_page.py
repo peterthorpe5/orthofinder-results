@@ -28,6 +28,9 @@ def open_group_workbench(*, key: GroupKey) -> None:
 
     Args:
         key: Exact run, group authority, hierarchy node and group ID.
+
+    Returns:
+        None.
     """
     st.session_state[ACTIVE_GROUP_STATE] = {
         name: getattr(key, name) for name in ("run_id", "group_type", "hierarchy_node", "group_id")
@@ -41,6 +44,9 @@ def render_workbench_page(*, service: OrthoFinderQueryService) -> None:
 
     Args:
         service: Read-only service for the current OrthoFinder run.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
     try:
         config = load_config()
@@ -59,6 +65,9 @@ def render_group_inputs(*, config: ResearchConfig, service: OrthoFinderQueryServ
     Args:
         config: Shared research workspace and tool profile.
         service: Current immutable OrthoFinder run.
+
+    Returns:
+        None.
     """
     st.subheader("Start from OrthoFinder groups")
     st.write(

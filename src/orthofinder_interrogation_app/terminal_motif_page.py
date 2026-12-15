@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -27,6 +28,8 @@ from .expression import (
     expression_member_evidence,
     expression_selected_member_evidence,
 )
+from .extensions import extension_evidence
+from .launcher import MODE_ENV
 from .models import ResourceIdentity
 from .taxonomy import (
     TaxonomyAuthority,
@@ -87,6 +90,7 @@ _MEMBER_HELP = {
     "Sequence available": "Whether a non-empty reconciled sequence was assessable.",
     "Sequence length": "Protein length after removal of a terminal FASTA stop marker.",
     "Matches search": "Whether this protein matches the active exact or regex search.",
+    "C-terminal 20 aa": "Last 20 residues after removal of trailing stop markers.",
     "Matched sequence": "First matching sequence fragment, or the exact suffix.",
     "Sequence": "Complete protein sequence; hidden in the on-screen table by default.",
 }
@@ -110,6 +114,9 @@ def render_terminal_motif_page(
         sidecar_path_text: Optional external sequence-sidecar path for older resources.
         taxonomy_path_text: Optional reviewed taxonomy authority path.
         expression_only: Open directly into the RNA-seq results workspace.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
 
     st.header("RNA-seq explorer" if expression_only else "Protein motif conservation")
@@ -166,7 +173,14 @@ def render_terminal_motif_page(
             species=species,
             authority=authority,
         )
-        query_rows = motif_group_summary(
+        if not taxonomy["analysis_species"]:
+            raise InputValidationError("Select at least one primary species.")
+        required, excluded = _lineage_filters(
+            authority=authority,
+            required_taxon_ids=taxonomy["required_taxon_ids"],
+            excluded_taxon_ids=taxonomy["excluded_taxon_ids"],
+        )
+        rows = motif_group_summary(
             resource=resource,
             sidecar_path=sidecar,
             motif=search.expression,
@@ -178,21 +192,18 @@ def render_terminal_motif_page(
             required_species=taxonomy["required_species"],
             group_type=group_type,
             hierarchy_node=hierarchy_node,
-            maximum_rows=20_000 if authority is not None else filters["maximum_rows"],
-        )
-        rows = _apply_taxonomy_filters(
-            rows=query_rows,
-            authority=authority,
+            maximum_rows=filters["maximum_rows"],
             minimum_lineage_fraction=filters["lineage_threshold"],
-            required_taxon_ids=taxonomy["required_taxon_ids"],
-            excluded_taxon_ids=taxonomy["excluded_taxon_ids"],
-        )[: filters["maximum_rows"]]
+            required_lineages=required,
+            excluded_species=excluded,
+        )
     except InputValidationError as error:
         st.error(str(error))
         return
 
     st.caption(
-        f"{len(rows):,} groups pass the current filters. Matching fractions use only "
+        f"Showing {len(rows):,} of {rows[0]['qualifying_group_count'] if rows else 0:,} "
+        "groups that pass. Figures and downloads use the displayed rows. Fractions use only "
         "successfully reconciled sequences; sequence coverage is reported separately."
     )
     if not rows:
@@ -258,6 +269,9 @@ def render_rna_seq_explorer_page(
         resource: Validated immutable OrthoFinder resource.
         sidecar_path_text: Optional external sequence-sidecar path for older resources.
         taxonomy_path_text: Optional reviewed taxonomy authority path.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
 
     render_terminal_motif_page(
@@ -269,7 +283,14 @@ def render_rna_seq_explorer_page(
 
 
 def _render_result_workspace_selector(*, resource: ResourceIdentity) -> str:
-    """Render a prominent lazy workspace switch and return the selected view."""
+    """Render a prominent lazy workspace switch and return the selected view.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+
+    Returns:
+        The selected view.
+    """
 
     st.subheader("Choose a results workspace")
     st.caption(
@@ -302,7 +323,11 @@ def _render_result_workspace_selector(*, resource: ResourceIdentity) -> str:
 
 
 def _render_expression_setup_state() -> None:
-    """Explain why an older resource cannot expose the RNA-seq explorer."""
+    """Explain why an older resource cannot expose the RNA-seq explorer.
+
+    Returns:
+        None.
+    """
 
     st.warning(
         "The opened resource does not contain the complete RNA-seq evidence relations, so the "
@@ -317,7 +342,11 @@ def _render_expression_setup_state() -> None:
 
 
 def _render_setup_state() -> None:
-    """Explain the one-time sequence-authority setup."""
+    """Explain the one-time sequence-authority setup.
+
+    Returns:
+        None.
+    """
 
     st.warning(
         "No group motif analysis has run in this view. The open DuckDB contains group "
@@ -338,7 +367,11 @@ def _render_setup_state() -> None:
 
 
 def _render_search_controls() -> SequenceSearch:
-    """Render exact-versus-regex controls and return a validated search."""
+    """Render exact-versus-regex controls and return a validated search.
+
+    Returns:
+        A validated search.
+    """
 
     st.subheader("Sequence search")
     use_regex = st.toggle(
@@ -379,7 +412,14 @@ def _render_search_controls() -> SequenceSearch:
 
 
 def _render_group_controls(*, resource: ResourceIdentity) -> tuple[str, str]:
-    """Render OrthoFinder grouping authority controls."""
+    """Render OrthoFinder grouping authority controls.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+
+    Returns:
+        Group authority and hierarchy node selected in the interface.
+    """
 
     st.subheader("Orthology grouping")
     label = st.radio(
@@ -401,7 +441,14 @@ def _render_group_controls(*, resource: ResourceIdentity) -> tuple[str, str]:
 
 
 def _render_conservation_controls(*, species_count: int) -> dict[str, Any]:
-    """Render bounded conservation and result-size controls."""
+    """Render bounded conservation and result-size controls.
+
+    Args:
+        species_count: Number of species available for the current selection.
+
+    Returns:
+        Protein and species thresholds, minimum counts and the display limit.
+    """
 
     controls = st.columns((1.4, 1.0, 1.0, 1.0))
     threshold = controls[0].slider(
@@ -453,7 +500,16 @@ def _render_conservation_controls(*, species_count: int) -> dict[str, Any]:
 def _render_taxonomy_controls(
     *, species: tuple[str, ...], authority: TaxonomyAuthority | None
 ) -> dict[str, Any]:
-    """Render primary and comparison taxonomic controls."""
+    """Render primary and comparison taxonomic controls.
+
+    Args:
+        species: Species labels in the current analysis.
+        authority: Reviewed authority used for identifier resolution.
+
+    Returns:
+        Primary species, individually required species, and required and excluded lineage
+        identifiers.
+    """
 
     st.subheader("Taxonomic conservation filters")
     required_species = tuple(
@@ -537,10 +593,20 @@ def _render_metrics(
     threshold: float,
     species_count: int,
 ) -> None:
-    """Render compact result metrics."""
+    """Render compact result metrics.
+
+    Args:
+        rows: Records to process in the supplied order.
+        search: Validated pattern, matching mode and query expression.
+        threshold: Minimum fraction of assessed proteins matching the search, inclusive.
+        species_count: Number of species available for the current selection.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     metrics = st.columns(4)
-    metrics[0].metric("Qualifying groups", f"{len(rows):,}")
+    metrics[0].metric("Qualifying groups", f"{rows[0]['qualifying_group_count']:,}")
     metrics[1].metric("Active search", search.expression)
     metrics[2].metric("Protein threshold", f"{threshold:.0%}")
     metrics[3].metric("Primary species", f"{species_count:,}")
@@ -553,7 +619,17 @@ def _render_candidate_overview(
     threshold: float,
     group_type: str,
 ) -> None:
-    """Render the candidate landscape and complete group table."""
+    """Render the candidate landscape and complete group table.
+
+    Args:
+        rows: Records to process in the supplied order.
+        search: Validated pattern, matching mode and query expression.
+        threshold: Minimum fraction of assessed proteins matching the search, inclusive.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.subheader("Conservation landscape")
     with st.expander("What this graph shows and how to interpret it"):
@@ -590,7 +666,16 @@ def _render_taxonomic_matrix(
     species: Sequence[str],
     search: SequenceSearch,
 ) -> None:
-    """Render a bounded group-by-species evidence-state heatmap."""
+    """Render a bounded group-by-species evidence-state heatmap.
+
+    Args:
+        rows: Records to process in the supplied order.
+        species: Species labels in the current analysis.
+        search: Validated pattern, matching mode and query expression.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.subheader("Group-by-species conservation matrix")
     maximum_groups = st.slider(
@@ -629,7 +714,21 @@ def _render_selected_group(
     authority: TaxonomyAuthority | None,
     roles: Mapping[str, str],
 ) -> None:
-    """Render species and protein evidence for one selected group."""
+    """Render species and protein evidence for one selected group.
+
+    Args:
+        rows: Records to process in the supplied order.
+        resource: Validated identity of the completed OrthoFinder run.
+        sidecar: Optional path to the external sequence Parquet file.
+        search: Validated pattern, matching mode and query expression.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+        authority: Reviewed authority used for identifier resolution.
+        roles: Mapping from workflow species label to analysis role.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.subheader("Inspect one group")
     selected = st.selectbox(
@@ -637,6 +736,13 @@ def _render_selected_group(
         options=[str(row["group_id"]) for row in rows],
         key="terminal_motif_group",
     )
+    if group_type == "HOG" and os.environ.get(MODE_ENV) != "motif":
+        from .signature_page import open_signatures
+
+        st.button(
+            "Open complete HOG in Protein signatures", on_click=open_signatures,
+            kwargs={"run_id": resource.run_id, "node": hierarchy_node, "group": selected},
+        )
     members = motif_group_members(
         resource=resource,
         sidecar_path=sidecar,
@@ -670,6 +776,8 @@ def _render_selected_group(
     )
     st.markdown("#### Protein-level calls")
     filtered_members, show_sequences = _filter_member_rows(rows=members, roles=roles)
+    if st.toggle("Compare C-terminal extensions against a reference"):
+        _render_extensions(members=members, filtered=filtered_members, group_id=selected)
     member_rows = tuple(
         _display_member(
             row=row,
@@ -730,6 +838,48 @@ def _render_selected_group(
         )
 
 
+def _render_extensions(
+    *, members: Sequence[Mapping[str, Any]], filtered: Sequence[Mapping[str, Any]], group_id: str
+) -> None:
+    """Let the reader compare filtered tails with one assessed reference from the group.
+
+    Args:
+        members: Protein members in the current group.
+        filtered: Filtered (Sequence[Mapping[str, Any]]).
+        group_id: Exact group label within this run, authority and node.
+
+    Returns:
+        None.
+    """
+    st.caption(
+        "Global pairwise BLOSUM62; gap open −10, extension −0.5. An overhang follows the "
+        "paired final reference residue. Inspect annotation and homology before inferring "
+        "an extension. These comparisons do not affect conservation percentages."
+    )
+    references = [row for row in members if row["sequence_available"]]
+    index = st.selectbox(
+        "Reference protein", options=range(len(references)),
+        format_func=lambda i: f"{references[i]['species_label']} · {references[i]['member_id']}",
+        key=f"reference:{group_id}",
+    )
+    width = st.number_input("Tail length (aa)", min_value=1, max_value=200, value=20)
+    if not filtered:
+        st.info("No proteins selected for comparison.")
+        return
+    try:
+        records = extension_evidence(
+            reference=references[index], members=filtered, width=int(width)
+        )
+    except InputValidationError as error:
+        st.warning(str(error))
+        return
+    st.dataframe(records, width="stretch", hide_index=True)
+    render_table_downloads(
+        records=records, file_stem=f"{group_id}_extensions",
+        key="terminal_extensions", workbook_title=f"{group_id} C-terminal comparisons"
+    )
+
+
 def _render_expression_evidence(
     *,
     rows: Sequence[Mapping[str, Any]],
@@ -737,7 +887,17 @@ def _render_expression_evidence(
     group_type: str,
     hierarchy_node: str,
 ) -> None:
-    """Render lazy, unit-safe heatmap and cross-species UpSet evidence."""
+    """Render lazy, unit-safe heatmap and cross-species UpSet evidence.
+
+    Args:
+        rows: Records to process in the supplied order.
+        resource: Validated identity of the completed OrthoFinder run.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.subheader("RNA-seq expression evidence")
     with st.expander("What these analyses show and their limitations"):
@@ -1002,7 +1162,15 @@ def _render_expression_evidence(
 def _render_expression_metrics(
     *, rows: Sequence[Mapping[str, Any]], group_count: int
 ) -> None:
-    """Render expression mapping and observation totals for selected groups."""
+    """Render expression mapping and observation totals for selected groups.
+
+    Args:
+        rows: Records to process in the supplied order.
+        group_count: Group count (int).
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     member_count = sum(int(row["member_count"]) for row in rows)
     mapped = sum(int(row["mapped_member_count"]) for row in rows)
@@ -1028,7 +1196,16 @@ def _expression_heatmap_figure(
     selected_groups: Sequence[str],
     log_transform: bool,
 ) -> go.Figure:
-    """Build a group-by-species/context expression heatmap with blank missing cells."""
+    """Build a group-by-species/context expression heatmap with blank missing cells.
+
+    Args:
+        cells: Cells (Sequence[Mapping[str, Any]]).
+        selected_groups: Selected groups (Sequence[str]).
+        log_transform: Whether to display log-transformed expression values.
+
+    Returns:
+        A group-by-species/context expression heatmap with blank missing cells.
+    """
 
     contexts = tuple(
         dict.fromkeys(
@@ -1094,7 +1271,14 @@ def _expression_heatmap_figure(
 
 
 def _rank_expression_species(*, rows: Sequence[Mapping[str, Any]]) -> tuple[str, ...]:
-    """Rank species by the number of selected groups with observed expression."""
+    """Rank species by the number of selected groups with observed expression.
+
+    Args:
+        rows: Records to process in the supplied order.
+
+    Returns:
+        Species labels in display order for the expression panel.
+    """
 
     counts: dict[str, int] = defaultdict(int)
     for row in rows:
@@ -1109,7 +1293,16 @@ def _expression_intersections(
     group_ids: Sequence[str],
     species: Sequence[str],
 ) -> tuple[dict[str, Any], ...]:
-    """Return exact UpSet combinations of species with observed RNA-seq evidence."""
+    """Return exact UpSet combinations of species with observed RNA-seq evidence.
+
+    Args:
+        rows: Records to process in the supplied order.
+        group_ids: Exact group labels at the selected level.
+        species: Species labels in the current analysis.
+
+    Returns:
+        Exact UpSet combinations of species with observed RNA-seq evidence.
+    """
 
     observed = {
         (str(row["group_id"]), str(row["species_label"]))
@@ -1139,7 +1332,15 @@ def _expression_intersections(
 def _expression_upset_figure(
     *, intersections: Sequence[Mapping[str, Any]], species: Sequence[str]
 ) -> go.Figure:
-    """Build an UpSet-style bar-and-membership-matrix figure."""
+    """Build an UpSet-style bar-and-membership-matrix figure.
+
+    Args:
+        intersections: Intersections (Sequence[Mapping[str, Any]]).
+        species: Species labels in the current analysis.
+
+    Returns:
+        An UpSet-style bar-and-membership-matrix figure.
+    """
 
     x_values = [int(row["Intersection"]) for row in intersections]
     figure = make_subplots(
@@ -1224,7 +1425,15 @@ def _expression_upset_figure(
 def _filter_member_rows(
     *, rows: Sequence[Mapping[str, Any]], roles: Mapping[str, str]
 ) -> tuple[tuple[Mapping[str, Any], ...], bool]:
-    """Render member filters and return the selected rows."""
+    """Render member filters and return the selected rows.
+
+    Args:
+        rows: Records to process in the supplied order.
+        roles: Mapping from workflow species label to analysis role.
+
+    Returns:
+        Selected protein rows and whether the table should include full sequences.
+    """
 
     controls = st.columns((1.0, 1.2, 1.4))
     state = controls[0].selectbox(
@@ -1270,49 +1479,46 @@ def _filter_member_rows(
 def _load_taxonomy(
     *, species: tuple[str, ...], taxonomy_path_text: str
 ) -> TaxonomyAuthority | None:
-    """Load an exact reviewed taxonomy authority without guessing labels."""
+    """Load an exact reviewed taxonomy authority without guessing labels.
+
+    Args:
+        species: Species labels in the current analysis.
+        taxonomy_path_text: Optional path to a reviewed species-to-taxonomy mapping.
+
+    Returns:
+        An exact reviewed taxonomy authority without guessing labels.
+    """
 
     if taxonomy_path_text.strip():
         return read_taxonomy_mapping(path=Path(taxonomy_path_text), expected_species=species)
     return read_matching_bundled_taxonomy(expected_species=species)
 
 
-def _apply_taxonomy_filters(
+def _lineage_filters(
     *,
-    rows: Sequence[Mapping[str, Any]],
     authority: TaxonomyAuthority | None,
-    minimum_lineage_fraction: float,
     required_taxon_ids: Sequence[int],
     excluded_taxon_ids: Sequence[int],
-) -> tuple[dict[str, Any], ...]:
-    """Annotate and filter summaries using assessed primary species."""
+) -> tuple[tuple[tuple[str, ...], ...], tuple[str, ...]]:
+    """Translate reviewed clades to member sets before ranking groups.
 
-    required = (
-        [set(authority.target_species(taxon_id=value)) for value in required_taxon_ids]
-        if authority is not None
-        else []
+    Args:
+        authority: Reviewed authority used for identifier resolution.
+        required_taxon_ids: Clades that must each contain a matching descendant.
+        excluded_taxon_ids: Clades in which no descendant may match.
+
+    Returns:
+        Required descendant sets and the union of all excluded descendants.
+    """
+    if authority is None:
+        return (), ()
+    required = tuple(
+        tuple(authority.target_species(taxon_id=value)) for value in required_taxon_ids
     )
-    excluded = (
-        [set(authority.target_species(taxon_id=value)) for value in excluded_taxon_ids]
-        if authority is not None
-        else []
-    )
-    result: list[dict[str, Any]] = []
-    for source in rows:
-        assessed = _species_set(source.get("analysis_assessed_species"))
-        analysis_matching = _species_set(source.get("analysis_matching_species"))
-        all_matching = _species_set(source.get("matching_species"))
-        fraction = len(analysis_matching) / len(assessed) if assessed else 0.0
-        if not assessed or fraction < minimum_lineage_fraction:
-            continue
-        if any(not all_matching.intersection(target) for target in required):
-            continue
-        if any(all_matching.intersection(target) for target in excluded):
-            continue
-        row = dict(source)
-        row["analysis_species_match_fraction"] = fraction
-        result.append(row)
-    return tuple(result)
+    excluded = {
+        label for value in excluded_taxon_ids for label in authority.target_species(taxon_id=value)
+    }
+    return required, tuple(sorted(excluded))
 
 
 def _species_roles(
@@ -1323,7 +1529,18 @@ def _species_roles(
     required_taxon_ids: Sequence[int],
     excluded_taxon_ids: Sequence[int],
 ) -> dict[str, str]:
-    """Assign mutually exclusive roles for result display."""
+    """Assign mutually exclusive roles for result display.
+
+    Args:
+        species: Species labels in the current analysis.
+        analysis_species: Labels defining the denominator; omitted means all available species.
+        authority: Reviewed authority used for identifier resolution.
+        required_taxon_ids: Clades that must each contain a matching descendant.
+        excluded_taxon_ids: Clades in which no descendant may match.
+
+    Returns:
+        Analysis role keyed by the original OrthoFinder label.
+    """
 
     primary = set(analysis_species)
     required = set()
@@ -1353,7 +1570,16 @@ def _species_distribution(
     authority: TaxonomyAuthority | None,
     roles: Mapping[str, str],
 ) -> tuple[dict[str, Any], ...]:
-    """Summarise motif calls and missingness by species for one group."""
+    """Summarise motif calls and missingness by species for one group.
+
+    Args:
+        rows: Records to process in the supplied order.
+        authority: Reviewed authority used for identifier resolution.
+        roles: Mapping from workflow species label to analysis role.
+
+    Returns:
+        One row per species with matching and unavailable counts.
+    """
 
     records = (
         {row.workflow_species_label: row for row in authority.reviewed_records}
@@ -1395,7 +1621,14 @@ def _species_distribution(
 
 
 def _display_summary(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return one readable group summary row."""
+    """Return one readable group summary row.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        One readable group summary row.
+    """
 
     return {
         "Group": row["group_id"],
@@ -1419,7 +1652,17 @@ def _display_member(
     roles: Mapping[str, str],
     show_sequence: bool,
 ) -> dict[str, Any]:
-    """Return one readable protein-level sequence call."""
+    """Return one readable protein-level sequence call.
+
+    Args:
+        row: One record keyed by source column name.
+        authority: Reviewed authority used for identifier resolution.
+        roles: Mapping from workflow species label to analysis role.
+        show_sequence: Whether to include the entire protein sequence in the display.
+
+    Returns:
+        One readable protein-level sequence call.
+    """
 
     species = str(row["species_label"])
     records = (
@@ -1443,7 +1686,8 @@ def _display_member(
         "Raw FASTA header": row.get("raw_header") or "",
         "Sequence available": row["sequence_available"],
         "Sequence length": row["sequence_length"] or "",
-        "Matches search": row["motif_match"],
+        "C-terminal 20 aa": str(row.get("sequence") or "")[-20:],
+        "Matches search": row["motif_match"] if row["sequence_available"] else None,
         "Matched sequence": row["matched_sequence"] or "",
     }
     if show_sequence:
@@ -1452,7 +1696,15 @@ def _display_member(
 
 
 def _protein_description(*, raw_header: str, member_id: str) -> str:
-    """Return the source description after the first FASTA identifier token."""
+    """Return the source description after the first FASTA identifier token.
+
+    Args:
+        raw_header: Unmodified FASTA description line.
+        member_id: Protein identifier within its OrthoFinder species.
+
+    Returns:
+        The source description after the first FASTA identifier token.
+    """
 
     text = raw_header.strip()
     if not text:
@@ -1466,7 +1718,16 @@ def _protein_description(*, raw_header: str, member_id: str) -> str:
 def _motif_figure(
     *, rows: Sequence[Mapping[str, Any]], search: SequenceSearch, threshold: float
 ) -> go.Figure:
-    """Build the protein-fraction versus species-breadth landscape."""
+    """Build the protein-fraction versus species-breadth landscape.
+
+    Args:
+        rows: Records to process in the supplied order.
+        search: Validated pattern, matching mode and query expression.
+        threshold: Minimum fraction of assessed proteins matching the search, inclusive.
+
+    Returns:
+        The protein-fraction versus species-breadth landscape.
+    """
 
     figure = go.Figure(
         go.Scatter(
@@ -1521,7 +1782,16 @@ def _taxonomic_heatmap(
     species: Sequence[str],
     search: SequenceSearch,
 ) -> go.Figure:
-    """Build a group-by-species categorical evidence heatmap."""
+    """Build a group-by-species categorical evidence heatmap.
+
+    Args:
+        rows: Records to process in the supplied order.
+        species: Species labels in the current analysis.
+        search: Validated pattern, matching mode and query expression.
+
+    Returns:
+        A group-by-species categorical evidence heatmap.
+    """
 
     selected_species = tuple(species)
     matrix = []
@@ -1589,7 +1859,15 @@ def _taxonomic_heatmap(
 def _species_evidence_figure(
     *, rows: Sequence[Mapping[str, Any]], group_id: str
 ) -> go.Figure:
-    """Build a stacked assessed/matching/unavailable chart for one group."""
+    """Build a stacked assessed/matching/unavailable chart for one group.
+
+    Args:
+        rows: Records to process in the supplied order.
+        group_id: Exact group label within this run, authority and node.
+
+    Returns:
+        A stacked assessed/matching/unavailable chart for one group.
+    """
 
     labels = [str(row["Accepted species"]) for row in rows]
     matching = [int(row["Matching"]) for row in rows]
@@ -1614,7 +1892,14 @@ def _species_evidence_figure(
 
 
 def _search_stem(*, search: SequenceSearch) -> str:
-    """Return a stable portable search label for filenames."""
+    """Return a stable portable search label for filenames.
+
+    Args:
+        search: Validated pattern, matching mode and query expression.
+
+    Returns:
+        A stable portable search label for filenames.
+    """
 
     mode = search.mode.lower()
     expression = "".join(
@@ -1625,13 +1910,27 @@ def _search_stem(*, search: SequenceSearch) -> str:
 
 
 def _species_set(value: Any) -> set[str]:
-    """Parse a semicolon-delimited species aggregation."""
+    """Parse a semicolon-delimited species aggregation.
+
+    Args:
+        value: Value.
+
+    Returns:
+        A semicolon-delimited species aggregation.
+    """
 
     return {item for item in str(value or "").split("; ") if item}
 
 
 def _members_to_fasta(*, rows: Sequence[Mapping[str, Any]]) -> str:
-    """Serialise selected group members with available sequences as wrapped FASTA."""
+    """Serialise selected group members with available sequences as wrapped FASTA.
+
+    Args:
+        rows: Records to process in the supplied order.
+
+    Returns:
+        Selected group members with available sequences as wrapped FASTA.
+    """
 
     chunks: list[str] = []
     for row in rows:

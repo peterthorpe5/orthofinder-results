@@ -292,14 +292,30 @@ def species_dispersion_rows(
 def _projected_distances(
     *, coordinates: np.ndarray, upper: tuple[np.ndarray, np.ndarray]
 ) -> np.ndarray:
-    """Return upper-triangle Euclidean distances for projected coordinates."""
+    """Return upper-triangle Euclidean distances for projected coordinates.
+
+    Args:
+        coordinates: Coordinates (np.ndarray).
+        upper: Upper (tuple[np.ndarray, np.ndarray]).
+
+    Returns:
+        Upper-triangle Euclidean distances for projected coordinates.
+    """
 
     differences = coordinates[:, None, :] - coordinates[None, :, :]
     return np.sqrt(np.sum(differences**2, axis=2))[upper]
 
 
 def _normalised_stress(*, exact: np.ndarray, projected: np.ndarray) -> float:
-    """Return normalised raw stress for one projected distance vector."""
+    """Return normalised raw stress for one projected distance vector.
+
+    Args:
+        exact: Exact (np.ndarray).
+        projected: Projected (np.ndarray).
+
+    Returns:
+        Normalised raw stress for one projected distance vector.
+    """
 
     denominator = float(np.sum(exact**2))
     return (
@@ -310,7 +326,15 @@ def _normalised_stress(*, exact: np.ndarray, projected: np.ndarray) -> float:
 
 
 def _distance_correlation(*, exact: np.ndarray, projected: np.ndarray) -> float | None:
-    """Return Pearson preservation correlation when it is mathematically defined."""
+    """Return Pearson preservation correlation when it is mathematically defined.
+
+    Args:
+        exact: Exact (np.ndarray).
+        projected: Projected (np.ndarray).
+
+    Returns:
+        Pearson preservation correlation when it is mathematically defined.
+    """
 
     if exact.size <= 1 or np.std(exact) == 0 or np.std(projected) == 0:
         return None

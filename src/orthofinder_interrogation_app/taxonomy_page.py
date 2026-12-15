@@ -70,7 +70,15 @@ _SPECIES_RESULT_HELP = {
 
 
 def render_taxonomy_search(*, service: OrthoFinderQueryService, taxonomy_path_text: str) -> None:
-    """Render mapping audit, target selection and four taxonomic searches."""
+    """Render mapping audit, target selection and four taxonomic searches.
+
+    Args:
+        service: Read-only query service bound to the current run.
+        taxonomy_path_text: Optional path to a reviewed species-to-taxonomy mapping.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.header("Taxonomic search")
     render_page_guidance(key="taxonomic_search")
@@ -345,7 +353,16 @@ def _mapping_authority(
     taxonomy_path_text: str,
     uploaded_data: bytes | None,
 ) -> TaxonomyAuthority | None:
-    """Load an upload, launcher path or exact-label packaged study default."""
+    """Load an upload, launcher path or exact-label packaged study default.
+
+    Args:
+        expected_species: Exact species labels against which to check the mapping.
+        taxonomy_path_text: Optional path to a reviewed species-to-taxonomy mapping.
+        uploaded_data: Contents of the uploaded file in memory.
+
+    Returns:
+        An upload, launcher path or exact-label packaged study default.
+    """
 
     if uploaded_data is not None:
         return parse_taxonomy_mapping(data=uploaded_data, expected_species=expected_species)
@@ -357,7 +374,14 @@ def _mapping_authority(
 
 
 def _render_mapping_audit(*, authority: TaxonomyAuthority) -> None:
-    """Render mapping status without hiding ambiguous or missing labels."""
+    """Render mapping status without hiding ambiguous or missing labels.
+
+    Args:
+        authority: Reviewed authority used for identifier resolution.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     counts = authority.summary()
     columns = st.columns(5)
@@ -407,7 +431,16 @@ def _render_mapping_audit(*, authority: TaxonomyAuthority) -> None:
 
 
 def _render_search_scope(*, mode: str, option: Any, result: Any) -> None:
-    """State sampled-universe limits and matching-page range."""
+    """State sampled-universe limits and matching-page range.
+
+    Args:
+        mode: Mode (str).
+        option: Option.
+        result: Result.
+
+    Returns:
+        None.
+    """
 
     start = (result.page_number - 1) * result.page_size + 1 if result.rows else 0
     finish = (result.page_number - 1) * result.page_size + len(result.rows)
@@ -440,7 +473,14 @@ def _render_search_scope(*, mode: str, option: Any, result: Any) -> None:
 
 
 def _display_taxonomy_row(*, row: dict[str, Any]) -> dict[str, Any]:
-    """Return plain-language headings while retaining outsider identities."""
+    """Return plain-language headings while retaining outsider identities.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Plain-language headings while retaining outsider identities.
+    """
 
     displayed = {
         "Group ID": row["group_id"],
@@ -471,7 +511,14 @@ def _display_taxonomy_row(*, row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _display_species_result_row(*, row: dict[str, Any]) -> dict[str, Any]:
-    """Return readable copy-count fields for one represented species."""
+    """Return readable copy-count fields for one represented species.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Readable copy-count fields for one represented species.
+    """
 
     return {
         "Species": row["species_label"],
@@ -481,7 +528,14 @@ def _display_species_result_row(*, row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _distance_status_label(*, value: object) -> str:
-    """Return a readable stored-distance status without hiding unknown codes."""
+    """Return a readable stored-distance status without hiding unknown codes.
+
+    Args:
+        value: Value (object).
+
+    Returns:
+        A readable stored-distance status without hiding unknown codes.
+    """
 
     if value is None or str(value).strip() == "":
         return "Not calculated"
@@ -499,6 +553,9 @@ def _open_taxonomic_match(*, key: GroupKey) -> None:
 
     Args:
         key: Collision-safe selected group key.
+
+    Returns:
+        None. The operation completes in place.
     """
 
     _store_active_group(key=key)
@@ -506,7 +563,14 @@ def _open_taxonomic_match(*, key: GroupKey) -> None:
 
 
 def _mapping_status_help(*, status: str) -> str:
-    """Return one conservative explanation for a taxonomy mapping status."""
+    """Return one conservative explanation for a taxonomy mapping status.
+
+    Args:
+        status: Status (str).
+
+    Returns:
+        One conservative explanation for a taxonomy mapping status.
+    """
 
     descriptions = {
         "REVIEWED": "A person approved the species identity, taxon and lineage.",
@@ -519,7 +583,14 @@ def _mapping_status_help(*, status: str) -> str:
 
 
 def _column_config(*, descriptions: dict[str, str]) -> dict[str, Any]:
-    """Return Streamlit column definitions with hoverable help descriptions."""
+    """Return Streamlit column definitions with hoverable help descriptions.
+
+    Args:
+        descriptions: Help text keyed by displayed column name.
+
+    Returns:
+        Streamlit column definitions with hoverable help descriptions.
+    """
 
     return {
         label: st.column_config.Column(label=label, help=description)

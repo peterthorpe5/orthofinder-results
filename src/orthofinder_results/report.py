@@ -108,6 +108,9 @@ def build_interactive_report(
         tree_edges: Normalised edges for report-selected resolved gene trees.
         sequence_identifiers: Identifier aliases for report-selected members.
 
+    Returns:
+        None.
+
     Raises:
         ValueError: If browser-safety limits are invalid.
         PublicationError: If the bundled network assets cannot be found.
@@ -1179,12 +1182,29 @@ def _connected_network_edges(
     parent = {member_id: member_id for member_id in member_ids}
 
     def find(member_id: str) -> str:
+        """Return the canonical representative of the member’s connected component.
+
+        Args:
+            member_id: Protein identifier within its OrthoFinder species.
+
+        Returns:
+            The canonical representative of the member’s connected component.
+        """
         while parent[member_id] != member_id:
             parent[member_id] = parent[parent[member_id]]
             member_id = parent[member_id]
         return member_id
 
     def union(left: str, right: str) -> bool:
+        """Return whether joining the two components added a new edge.
+
+        Args:
+            left: Left (str).
+            right: Right (str).
+
+        Returns:
+            True if joining the two components added a new edge.
+        """
         left_root, right_root = find(left), find(right)
         if left_root == right_root:
             return False
@@ -1738,6 +1758,14 @@ def _phylogram_payload(
     traversal: list[str] = []
 
     def visit(node_id: str) -> None:
+        """Append the current node and recursively traverse its children.
+
+        Args:
+            node_id: Identifier of the current tree node.
+
+        Returns:
+            None. The operation completes in place.
+        """
         traversal.append(node_id)
         for child in children[node_id]:
             visit(child)
@@ -1821,7 +1849,14 @@ def _phylogram_payload(
 
 
 def _report_bool(value: Any) -> bool:
-    """Return a strict boolean interpretation of a report-table value."""
+    """Return a strict boolean interpretation of a report-table value.
+
+    Args:
+        value: Value.
+
+    Returns:
+        A strict boolean interpretation of a report-table value.
+    """
 
     if isinstance(value, bool):
         return value
@@ -1829,7 +1864,14 @@ def _report_bool(value: Any) -> bool:
 
 
 def _report_float(value: Any) -> float:
-    """Return a finite float or zero for an unavailable branch length."""
+    """Return a finite float or zero for an unavailable branch length.
+
+    Args:
+        value: Value.
+
+    Returns:
+        A finite float or zero for an unavailable branch length.
+    """
 
     try:
         result = float(value)

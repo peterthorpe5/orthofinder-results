@@ -349,6 +349,9 @@ class _StageRecorder:
 
         Args:
             path: Persistent TSV destination within the staging resource.
+
+        Returns:
+            None.
         """
 
         self.path = path
@@ -680,6 +683,9 @@ def _publish_completed_resource(
         output: Formal persistent output directory.
         keep_failed_work: Retain an incomplete cross-filesystem copy for diagnosis.
 
+    Returns:
+        None.
+
     Raises:
         PublicationError: If copying, validation or final publication fails.
     """
@@ -738,6 +744,9 @@ def _validate_published_copy(*, source: Path, destination: Path) -> None:
     Args:
         source: Completed scratch resource.
         destination: Persistent incoming copy.
+
+    Returns:
+        None. Invalid input raises an exception.
 
     Raises:
         PublicationError: If manifests, file sets, sizes or checksums differ.
@@ -977,7 +986,20 @@ def _build_standalone_report(
     report_max_members: int,
     report_nearest_neighbours: int,
 ) -> dict[str, Any]:
-    """Build a standalone report from validated compressed analytical tables."""
+    """Build a standalone report from validated compressed analytical tables.
+
+    Args:
+        tables: Tables (Path).
+        destination: Destination (Path).
+        manifest: Publication manifest recording the run and its artefacts.
+        report_max_statistic_rows: Report max statistic rows (int).
+        report_max_groups: Report max groups (int).
+        report_max_members: Report max members (int).
+        report_nearest_neighbours: Report nearest neighbours (int).
+
+    Returns:
+        A standalone report from validated compressed analytical tables.
+    """
 
     started = time.perf_counter()
     distance_summaries = list(
@@ -1716,7 +1738,16 @@ def _build_resource(
 def _publish_memberships(
     *, tables_dir: Path, layout: ResultLayout, run_id: str
 ) -> tuple[dict[str, int], int, int, set[str]]:
-    """Publish memberships with allocator isolation between source tables."""
+    """Publish memberships with allocator isolation between source tables.
+
+    Args:
+        tables_dir: Directory containing the resource tables.
+        layout: Layout (ResultLayout).
+        run_id: Exact run identifier used to scope the group keys.
+
+    Returns:
+        Counts by authority, group and group-species totals, and observed species.
+    """
 
     legacy_sources = (
         []
@@ -1739,7 +1770,17 @@ def _publish_identifiers(
     run_id: str,
     species_from_groups: set[str],
 ) -> tuple[int, int]:
-    """Publish source species and optional sequence-identifier authorities."""
+    """Publish source species and optional sequence-identifier authorities.
+
+    Args:
+        tables_dir: Directory containing the resource tables.
+        layout: Layout (ResultLayout).
+        run_id: Exact run identifier used to scope the group keys.
+        species_from_groups: Species from groups (set[str]).
+
+    Returns:
+        Species and sequence record counts.
+    """
 
     species_lookup: dict[str, str] = {}
     if layout.species_ids_path is not None:
@@ -2356,7 +2397,20 @@ def _unavailable_distance_summary(
     reason: str,
     source_file: str = "",
 ) -> dict[str, Any]:
-    """Return a schema-complete unavailable distance record."""
+    """Return a schema-complete unavailable distance record.
+
+    Args:
+        run_id: Exact run identifier used to scope the group keys.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+        group_id: Exact group label within this run, authority and node.
+        member_count: Member count (int).
+        reason: Reason (str).
+        source_file: Source file (str).
+
+    Returns:
+        A schema-complete unavailable distance record.
+    """
 
     return summarise_distances(
         rows=(),
@@ -2379,6 +2433,12 @@ def _publish_parquet(*, tables_dir: Path) -> dict[str, Path]:
     Most compact relations are converted from their downloadable TSV authorities.
     High-volume relations may already exist as typed Parquet so they never pass through
     a delimiter-based intermediate representation.
+
+    Args:
+        tables_dir: Directory containing the resource tables.
+
+    Returns:
+        Typed Parquet construction sources for every analytical relation.
     """
 
     parquet_tables: dict[str, Path] = {}
@@ -2564,7 +2624,15 @@ def _load_report_group_statistics_and_aggregates(
 
 
 def _load_report_group_statistics(*, path: Path, maximum: int) -> list[dict[str, str]]:
-    """Load a deterministic hierarchy-stratified subset for HTML embedding."""
+    """Load a deterministic hierarchy-stratified subset for HTML embedding.
+
+    Args:
+        path: Group statistics table for the offline report.
+        maximum: Maximum (int).
+
+    Returns:
+        A deterministic hierarchy-stratified subset for HTML embedding.
+    """
 
     rows, _ = _load_report_group_statistics_and_aggregates(
         path=path,
@@ -2574,7 +2642,14 @@ def _load_report_group_statistics(*, path: Path, maximum: int) -> list[dict[str,
 
 
 def _new_report_metric(*, logarithmic: bool) -> dict[str, Any]:
-    """Return an empty streaming accumulator for a report overview metric."""
+    """Return an empty streaming accumulator for a report overview metric.
+
+    Args:
+        logarithmic: Logarithmic (bool).
+
+    Returns:
+        An empty streaming accumulator for a report overview metric.
+    """
 
     return {
         "binning": "LOG2_INTEGER" if logarithmic else "INTEGER",
@@ -2587,7 +2662,14 @@ def _new_report_metric(*, logarithmic: bool) -> dict[str, Any]:
 
 
 def _optional_report_int(value: Any) -> int | None:
-    """Return a non-negative integer or ``None`` for an unavailable value."""
+    """Return a non-negative integer or ``None`` for an unavailable value.
+
+    Args:
+        value: Value.
+
+    Returns:
+        A non-negative integer or ``None`` for an unavailable value.
+    """
 
     if value in {None, ""}:
         return None
@@ -2599,7 +2681,15 @@ def _optional_report_int(value: Any) -> int | None:
 
 
 def _update_report_metric(*, metric: dict[str, Any], value: Any) -> None:
-    """Update an exact streaming report aggregate when a value is available."""
+    """Update an exact streaming report aggregate when a value is available.
+
+    Args:
+        metric: Distance statistic selected for comparison.
+        value: Value.
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     parsed = _optional_report_int(value)
     if parsed is None:
@@ -2617,7 +2707,14 @@ def _update_report_metric(*, metric: dict[str, Any], value: Any) -> None:
 
 
 def _finalise_report_metric(*, metric: Mapping[str, Any]) -> dict[str, Any]:
-    """Convert one streaming metric accumulator into a compact JSON record."""
+    """Convert one streaming metric accumulator into a compact JSON record.
+
+    Args:
+        metric: Distance statistic selected for comparison.
+
+    Returns:
+        Named metric values for the report.
+    """
 
     binning = str(metric["binning"])
     bins = dict(metric["bins"])
@@ -2687,7 +2784,14 @@ def _stratified_quotas(*, counts: Mapping[str, int], maximum: int) -> dict[str, 
 
 
 def _group_level_key(row: Mapping[str, Any]) -> str:
-    """Return the group type and hierarchy node used for report stratification."""
+    """Return the group type and hierarchy node used for report stratification.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        The group type and hierarchy node used for report stratification.
+    """
 
     return "|".join(
         (str(row.get("group_type", "")), str(row.get("hierarchy_node", "")))
@@ -2706,7 +2810,18 @@ def _load_report_network_data(
     list[dict[str, str]],
     list[dict[str, str]],
 ]:
-    """Load bounded network members and pair distances for the interactive report."""
+    """Load bounded network members and pair distances for the interactive report.
+
+    Args:
+        tables_dir: Directory containing the resource tables.
+        group_statistics_path: Group statistics path (Path).
+        distance_summaries: Distance summaries (Sequence[Mapping[str, Any]]).
+        maximum_groups: Upper bound on the number of groups to process.
+        maximum_members: Maximum members (int).
+
+    Returns:
+        Bounded network members and pair distances for the interactive report.
+    """
 
     distance_keys = {_group_key(row) for row in distance_summaries}
     selected_statistics = heapq.nlargest(
@@ -2982,6 +3097,9 @@ class _HashRowSampler:
             maximum: Maximum retained unique rows.
             salt: Stable group-specific hash salt.
             identifier_field: Row field defining uniqueness and stable order.
+
+        Returns:
+            None.
         """
 
         self.maximum = maximum
@@ -2994,6 +3112,9 @@ class _HashRowSampler:
 
         Args:
             row: Record containing the configured identifier field.
+
+        Returns:
+            None.
         """
 
         identifier = row[self.identifier_field]
@@ -3086,7 +3207,14 @@ def _build_source_inventory(
 
 
 def _inventory_digest(*, records: Sequence[Mapping[str, Any]]) -> str:
-    """Calculate a deterministic digest over an input inventory."""
+    """Calculate a deterministic digest over an input inventory.
+
+    Args:
+        records: Records in their intended output order.
+
+    Returns:
+        A deterministic digest over an input inventory.
+    """
 
     digest = hashlib.sha256()
     for record in sorted(records, key=lambda row: (str(row["role"]), str(row["path"]))):
@@ -3105,7 +3233,18 @@ def _resolve_existing_output(
     resume: bool,
     force: bool,
 ) -> dict[str, Any] | None:
-    """Reuse, reject or supersede an existing formal output."""
+    """Reuse, reject or supersede an existing formal output.
+
+    Args:
+        output_dir: Destination directory for the generated files.
+        run_id: Exact run identifier used to scope the group keys.
+        input_digest: Input digest (str).
+        resume: Whether existing validated checkpoints may be reused.
+        force: Whether the caller explicitly requested replacement.
+
+    Returns:
+        Reusable publication metadata, or None for a new run.
+    """
 
     if not output_dir.exists():
         return None
@@ -3138,7 +3277,16 @@ def _resolve_pipeline_alignment_dir(
     discovered: Path | None,
     distance_source: str,
 ) -> Path | None:
-    """Resolve alignments only when the selected distance policy can use them."""
+    """Resolve alignments only when the selected distance policy can use them.
+
+    Args:
+        requested: Requested (Path | None).
+        discovered: Discovered (Path | None).
+        distance_source: Distance source (str).
+
+    Returns:
+        Alignments only when the selected distance policy can use them.
+    """
 
     if distance_source in {"NONE", "RESOLVED_GENE_TREE"}:
         return None
@@ -3151,7 +3299,16 @@ def _resolve_distance_source(
     alignment_dir: Path | None,
     resolved_tree_dir: Path | None,
 ) -> str:
-    """Resolve an explicit or capability-driven distance authority."""
+    """Resolve an explicit or capability-driven distance authority.
+
+    Args:
+        requested: Requested (str).
+        alignment_dir: Alignment dir (Path | None).
+        resolved_tree_dir: Resolved tree dir (Path | None).
+
+    Returns:
+        An explicit or capability-driven distance authority.
+    """
 
     has_resolved_trees = resolved_tree_dir is not None and any(
         path.is_file() and not path.name.startswith("._") for path in resolved_tree_dir.iterdir()
@@ -3172,7 +3329,15 @@ def _resolve_distance_source(
 
 
 def _resolve_alignment_dir(*, requested: Path | None, discovered: Path | None) -> Path | None:
-    """Resolve an explicit or OrthoFinder-supplied alignment directory."""
+    """Resolve an explicit or OrthoFinder-supplied alignment directory.
+
+    Args:
+        requested: Requested (Path | None).
+        discovered: Discovered (Path | None).
+
+    Returns:
+        An explicit or OrthoFinder-supplied alignment directory.
+    """
 
     candidate = requested if requested is not None else discovered
     if candidate is None:
@@ -3188,7 +3353,14 @@ def _resolve_alignment_dir(*, requested: Path | None, discovered: Path | None) -
 
 
 def _alignment_paths(*, directory: Path) -> list[Path]:
-    """Return recognised non-sidecar alignment files in deterministic order."""
+    """Return recognised non-sidecar alignment files in deterministic order.
+
+    Args:
+        directory: Directory (Path).
+
+    Returns:
+        Recognised non-sidecar alignment files in deterministic order.
+    """
 
     return sorted(
         path.resolve()
@@ -3200,7 +3372,14 @@ def _alignment_paths(*, directory: Path) -> list[Path]:
 
 
 def _group_id_from_alignment(*, path: Path) -> str:
-    """Return an exact filename-derived group identifier."""
+    """Return an exact filename-derived group identifier.
+
+    Args:
+        path: Alignment file whose name encodes the group identifier.
+
+    Returns:
+        An exact filename-derived group identifier.
+    """
 
     group_id = path.stem
     if not group_id:
@@ -3209,7 +3388,14 @@ def _group_id_from_alignment(*, path: Path) -> str:
 
 
 def _group_key(row: Mapping[str, Any]) -> str:
-    """Return the report/database collision-safe group key."""
+    """Return the report/database collision-safe group key.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        The report/database collision-safe group key.
+    """
 
     return "|".join(
         (
@@ -3434,7 +3620,18 @@ def _qc_rows(
 
 
 def _qc(name: str, passed: bool, observed: Any, expected: Any, details: str) -> dict[str, Any]:
-    """Return one standard validation row."""
+    """Return one standard validation row.
+
+    Args:
+        name: Name (str).
+        passed: Passed (bool).
+        observed: Observed.
+        expected: Expected.
+        details: Details (str).
+
+    Returns:
+        One standard validation row.
+    """
 
     return {
         "check_name": name,
@@ -3499,6 +3696,9 @@ def _validate_controls(
         expression_broad_fraction: Positive-context fraction called broad.
         expression_threads: Maximum expression integration threads.
         expression_memory_mb: Expression integration memory bound in MiB.
+
+    Returns:
+        None. Invalid input raises an exception.
 
     Raises:
         InputValidationError: If any controls are unsafe or inconsistent.
@@ -3608,7 +3808,17 @@ def _validate_report_controls(
     report_max_members: int,
     report_nearest_neighbours: int,
 ) -> None:
-    """Validate controls shared by full runs and report-only regeneration."""
+    """Validate controls shared by full runs and report-only regeneration.
+
+    Args:
+        report_max_statistic_rows: Report max statistic rows (int).
+        report_max_groups: Report max groups (int).
+        report_max_members: Report max members (int).
+        report_nearest_neighbours: Report nearest neighbours (int).
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     if not 1 <= report_max_statistic_rows <= _MAX_REPORT_STATISTIC_ROWS:
         raise InputValidationError(

@@ -41,7 +41,11 @@ class SequenceSearch:
 
     @property
     def display_label(self) -> str:
-        """Return a concise description for plots and exports."""
+        """Return a concise description for plots and exports.
+
+        Returns:
+            A concise description for plots and exports.
+        """
 
         labels = {
             EXACT_C_TERMINAL: "exact C-terminal motif",
@@ -108,16 +112,23 @@ def validate_sequence_search(*, expression: str, mode: str) -> SequenceSearch:
         )
     if _CONTROL_CHARACTERS.search(pattern) is not None:
         raise InputValidationError("Regular expressions must not contain control characters.")
-    terminal_anchor_present = pattern.endswith("$") or pattern.endswith(r"\Z")
-    query_expression = (
-        pattern
-        if mode == REGEX_ANYWHERE or terminal_anchor_present
-        else f"(?:{pattern})$"
-    )
+    # Anchor the entire alternation. In "N|GS$" only the second branch is anchored.
+    query_expression = pattern.removesuffix(r"\Z") + "$" if pattern.endswith(r"\Z") else pattern
+    if mode == REGEX_C_TERMINAL and (
+        "|" in query_expression
+        or not query_expression.endswith("$")
+        or query_expression.endswith(r"\$")
+    ):
+        query_expression = f"(?:{query_expression})$"
     try:
-        re.compile(query_expression)
-    except re.error as error:
-        raise InputValidationError(f"Invalid regular expression: {error}") from error
+        with duckdb.connect() as connection:
+            empty = connection.execute(
+                "SELECT regexp_matches('', ?)", [query_expression]
+            ).fetchone()
+    except duckdb.Error as error:
+        raise InputValidationError(f"Invalid regular expression (DuckDB RE2): {error}") from error
+    if empty and empty[0]:
+        raise InputValidationError("The pattern must consume at least one residue.")
     return SequenceSearch(
         mode=mode,
         expression=pattern,
@@ -126,7 +137,14 @@ def validate_sequence_search(*, expression: str, mode: str) -> SequenceSearch:
 
 
 def validate_sequence_sidecar(*, path: Path) -> Path:
-    """Validate the sequence Parquet schema without loading its sequences."""
+    """Validate the sequence Parquet schema without loading its sequences.
+
+    Args:
+        path: Sequence Parquet file to inspect.
+
+    Returns:
+        Absolute path to the validated Parquet file.
+    """
 
     source = Path(path).expanduser().resolve()
     if not source.is_file() or source.stat().st_size == 0:
@@ -144,7 +162,16 @@ def validate_sequence_sidecar(*, path: Path) -> Path:
 def _validate_sequence_sidecar_cached(
     *, source_text: str, size_bytes: int, modified_ns: int
 ) -> tuple[str, ...]:
-    """Inspect one unchanged Parquet schema once per application process."""
+    """Inspect one unchanged Parquet schema once per application process.
+
+    Args:
+        source_text: Resolved source path used as a cache key.
+        size_bytes: Source length in bytes used to invalidate cached data.
+        modified_ns: Modification timestamp in nanoseconds used to invalidate cached data.
+
+    Returns:
+        Sorted column names in the validated Parquet file.
+    """
 
     del size_bytes, modified_ns
     connection = duckdb.connect()
@@ -152,6 +179,8 @@ def _validate_sequence_sidecar_cached(
         description = connection.execute(
             "DESCRIBE SELECT * FROM read_parquet(?)", [source_text]
         ).fetchall()
+        if REQUIRED_COLUMNS.issubset(row[0] for row in description):
+            _check_sequence_keys(connection=connection, sidecar=source_text)
     except duckdb.Error as error:
         raise InputValidationError(
             f"Sequence sidecar is not readable Parquet: {source_text}: {error}"
@@ -165,10 +194,46 @@ def _validate_sequence_sidecar_cached(
     return tuple(sorted(columns))
 
 
+def _check_sequence_keys(
+    *, connection: duckdb.DuckDBPyConnection, sidecar: str | None = None
+) -> None:
+    """Ensure a membership row cannot silently multiply in the sequence join.
+
+    Args:
+        connection: DuckDB connection used for the cached validation.
+        sidecar: Parquet path, or None for the embedded relation.
+
+    Raises:
+        InputValidationError: The sequence authority is ambiguous or empty.
+
+    Returns:
+        None. The connection remains open for the caller.
+    """
+    source = "read_parquet(?)" if sidecar else "protein_sequences"
+    count, invalid = connection.execute(
+        f"SELECT count(*), bool_or(n > 1 OR nullif(trim(species_label), '') IS NULL "
+        f"OR nullif(trim(member_id), '') IS NULL) FROM (SELECT species_label, member_id, "
+        f"count(*) n FROM {source} GROUP BY species_label, member_id)",
+        [sidecar] if sidecar else [],
+    ).fetchone()
+    if not count or invalid:
+        raise InputValidationError(
+            "Expected at least one sequence and unique, non-empty species / member IDs."
+        )
+
+
 def sequence_authority_available(
     *, resource: ResourceIdentity, sidecar_path: Path | None = None
 ) -> bool:
-    """Return whether embedded or explicitly supplied protein sequences are available."""
+    """Return whether embedded or explicitly supplied protein sequences are available.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+        sidecar_path: Explicit sequence Parquet path; None selects embedded evidence.
+
+    Returns:
+        True if embedded or explicitly supplied protein sequences are available.
+    """
 
     if sidecar_path is not None:
         return sidecar_path.is_file() and sidecar_path.stat().st_size > 0
@@ -180,7 +245,15 @@ def motif_species(
     sidecar_path: Path | None = None,
     resource: ResourceIdentity | None = None,
 ) -> tuple[str, ...]:
-    """Return exact species labels represented by the active sequence authority."""
+    """Return exact species labels represented by the active sequence authority.
+
+    Args:
+        sidecar_path: Explicit sequence Parquet path; None selects embedded evidence.
+        resource: Validated identity of the completed OrthoFinder run.
+
+    Returns:
+        Exact species labels represented by the active sequence authority.
+    """
 
     if sidecar_path is not None:
         source = validate_sequence_sidecar(path=sidecar_path)
@@ -195,6 +268,11 @@ def motif_species(
             "No embedded protein-sequence relation or external sequence sidecar is available."
         )
     details = resource.database_path.stat()
+    _embedded_sequence_columns_cached(
+        database_path=str(resource.database_path),
+        size_bytes=details.st_size,
+        modified_ns=details.st_mtime_ns,
+    )
     return _embedded_motif_species_cached(
         database_path=str(resource.database_path),
         size_bytes=details.st_size,
@@ -206,7 +284,16 @@ def motif_species(
 def _motif_species_cached(
     *, source_text: str, size_bytes: int, modified_ns: int
 ) -> tuple[str, ...]:
-    """Return species once per unchanged sidecar."""
+    """Return species once per unchanged sidecar.
+
+    Args:
+        source_text: Resolved source path used as a cache key.
+        size_bytes: Source length in bytes used to invalidate cached data.
+        modified_ns: Modification timestamp in nanoseconds used to invalidate cached data.
+
+    Returns:
+        Species once per unchanged sidecar.
+    """
 
     del size_bytes, modified_ns
     connection = duckdb.connect()
@@ -225,7 +312,16 @@ def _motif_species_cached(
 def _embedded_motif_species_cached(
     *, database_path: str, size_bytes: int, modified_ns: int
 ) -> tuple[str, ...]:
-    """Return species from one unchanged embedded sequence relation."""
+    """Return species from one unchanged embedded sequence relation.
+
+    Args:
+        database_path: Path to the completed DuckDB database.
+        size_bytes: Source length in bytes used to invalidate cached data.
+        modified_ns: Modification timestamp in nanoseconds used to invalidate cached data.
+
+    Returns:
+        Species from one unchanged embedded sequence relation.
+    """
 
     del size_bytes, modified_ns
     connection = connect_read_only(database_path=Path(database_path))
@@ -240,7 +336,14 @@ def _embedded_motif_species_cached(
 
 
 def motif_hierarchy_nodes(*, resource: ResourceIdentity) -> tuple[str, ...]:
-    """Return HOG hierarchy nodes present in the completed resource."""
+    """Return HOG hierarchy nodes present in the completed resource.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+
+    Returns:
+        HOG hierarchy nodes present in the completed resource.
+    """
 
     details = resource.database_path.stat()
     return _motif_hierarchy_nodes_cached(
@@ -255,7 +358,17 @@ def motif_hierarchy_nodes(*, resource: ResourceIdentity) -> tuple[str, ...]:
 def _motif_hierarchy_nodes_cached(
     *, database_path: str, size_bytes: int, modified_ns: int, run_id: str
 ) -> tuple[str, ...]:
-    """Return hierarchy nodes once per unchanged resource."""
+    """Return hierarchy nodes once per unchanged resource.
+
+    Args:
+        database_path: Path to the completed DuckDB database.
+        size_bytes: Source length in bytes used to invalidate cached data.
+        modified_ns: Modification timestamp in nanoseconds used to invalidate cached data.
+        run_id: Exact run identifier used to scope the group keys.
+
+    Returns:
+        Hierarchy nodes once per unchanged resource.
+    """
 
     del size_bytes, modified_ns
     connection = connect_read_only(database_path=Path(database_path))
@@ -283,6 +396,9 @@ def motif_group_summary(
     minimum_proteins: int = 2,
     analysis_species: Sequence[str] = (),
     required_species: Sequence[str] = (),
+    minimum_lineage_fraction: float = 0.0,
+    required_lineages: Sequence[Sequence[str]] = (),
+    excluded_species: Sequence[str] = (),
     group_type: str = "HOG",
     hierarchy_node: str = "N0",
     maximum_rows: int = 5_000,
@@ -293,6 +409,27 @@ def motif_group_summary(
     Qualification uses sequence-bearing proteins from ``analysis_species``.
     All sampled members remain in the returned evidence so independent
     comparison lineages can be inspected without entering the denominator.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+        sidecar_path: Explicit sequence Parquet path; None selects embedded evidence.
+        motif: Exact suffix or expression in the specified search mode.
+        threshold: Minimum fraction of assessed proteins matching the search, inclusive.
+        minimum_species: Minimum distinct primary species with sequence evidence.
+        minimum_proteins: Minimum primary proteins with sequence evidence.
+        analysis_species: Labels defining the denominator; omitted means all available species.
+        required_species: Each named species must contain a matching protein.
+        minimum_lineage_fraction: Minimum fraction of assessed primary species with a hit.
+        required_lineages: Groups of descendant labels; each group needs at least one hit.
+        excluded_species: Species in which a matching protein disqualifies the group.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+        maximum_rows: Upper bound on rows returned after all filters.
+        search_mode: Exact C-terminal, terminal regex or whole-protein regex matching.
+
+    Returns:
+        Ranked groups, with whole-group and primary counts, sequence coverage, matching fractions
+        and the total before truncation.
     """
 
     search = validate_sequence_search(expression=motif, mode=search_mode)
@@ -311,6 +448,10 @@ def motif_group_summary(
         values=analysis_species,
         fallback=motif_species(resource=resource, sidecar_path=sidecar_path),
     )
+    if not 0 <= minimum_lineage_fraction <= 1:
+        raise InputValidationError("Species fraction must be between zero and one.")
+    lineages = [_normalise_species(values=group, fallback=()) for group in required_lineages]
+    lineage_predicates = " AND list_has_any(matching_labels, ?::VARCHAR[])" * len(lineages)
     required = _normalise_species(values=required_species, fallback=(), allow_empty=True)
     table_name = _membership_table(group_type=group_type)
     hierarchy_clause = " AND hierarchy_node = ?" if group_type == "HOG" else ""
@@ -327,8 +468,11 @@ def motif_group_summary(
             minimum_species,
             minimum_proteins,
             threshold,
-            len(required),
-            MAX_RESULT_ROWS if required else maximum_rows,
+            minimum_lineage_fraction,
+            list(required),
+            list(excluded_species),
+            *[list(group) for group in lineages],
+            maximum_rows,
         ]
     )
     try:
@@ -338,8 +482,8 @@ def motif_group_summary(
             f" WHERE run_id = ?{hierarchy_clause}"
             "), joined AS ("
             " SELECT m.group_id, m.species_label, m.member_id,"
-            "   upper(rtrim(s.sequence, '*')) AS clean_sequence,"
-            "   s.sequence IS NOT NULL AND length(rtrim(s.sequence, '*')) > 0"
+            "   upper(rtrim(trim(s.sequence), '*')) AS clean_sequence,"
+            "   s.sequence IS NOT NULL AND length(rtrim(trim(s.sequence), '*')) > 0"
             "     AS sequence_available"
             f" FROM membership AS m LEFT JOIN {sequence_relation} AS s"
             " ON s.species_label = m.species_label AND s.member_id = m.member_id"
@@ -384,9 +528,13 @@ def motif_group_summary(
             "     AS analysis_assessed_species,"
             "   string_agg(DISTINCT species_label, '; ' ORDER BY species_label)"
             "     FILTER (WHERE analysis_species AND motif_match)"
-            "     AS analysis_matching_species"
+            "     AS analysis_matching_species,"
+            " coalesce(list(DISTINCT species_label) FILTER (WHERE motif_match), [])"
+            "     AS matching_labels"
             " FROM classified GROUP BY group_id"
-            ") SELECT *,"
+            ") SELECT * EXCLUDE(matching_labels), count(*) OVER () AS qualifying_group_count,"
+            " analysis_matching_species_count::DOUBLE / nullif(analysis_assessed_species_count, 0)"
+            "   AS analysis_species_match_fraction,"
             " sequence_count::DOUBLE / total_member_count AS sequence_coverage,"
             " matching_sequence_count::DOUBLE / nullif(sequence_count, 0)"
             "   AS matching_fraction,"
@@ -398,7 +546,11 @@ def motif_group_summary(
             " AND analysis_sequence_count >= ?"
             " AND analysis_matching_sequence_count::DOUBLE"
             "       / nullif(analysis_sequence_count, 0) >= ?"
-            " AND matching_species_count >= ?"
+            " AND analysis_matching_species_count::DOUBLE"
+            "       / nullif(analysis_assessed_species_count, 0) >= ?"
+            " AND list_has_all(matching_labels, ?::VARCHAR[])"
+            " AND NOT list_has_any(matching_labels, ?::VARCHAR[])"
+            f"{lineage_predicates}"
             " ORDER BY analysis_matching_species_count DESC,"
             " analysis_matching_fraction DESC, analysis_sequence_count DESC, group_id"
             " LIMIT ?",
@@ -409,15 +561,7 @@ def motif_group_summary(
         raise InputValidationError(f"Sequence motif query failed: {error}") from error
     finally:
         connection.close()
-    records = tuple(dict(zip(columns, row, strict=True)) for row in rows)
-    if required:
-        required_set = set(required)
-        records = tuple(
-            row
-            for row in records
-            if required_set.issubset(_split_species(row.get("matching_species")))
-        )[:maximum_rows]
-    return records
+    return tuple(dict(zip(columns, row, strict=True)) for row in rows)
 
 
 def motif_group_members(
@@ -430,16 +574,28 @@ def motif_group_members(
     hierarchy_node: str = "N0",
     search_mode: str = EXACT_C_TERMINAL,
 ) -> tuple[dict[str, Any], ...]:
-    """Return sequence-level pattern calls for one selected group."""
+    """Return sequence-level pattern calls for one selected group.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+        sidecar_path: Explicit sequence Parquet path; None selects embedded evidence.
+        motif: Exact suffix or expression in the specified search mode.
+        group_id: Exact group label within this run, authority and node.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+        search_mode: Exact C-terminal, terminal regex or whole-protein regex matching.
+
+    Returns:
+        One record per distinct species and protein, with sequence availability, matched text and
+        the cleaned sequence.
+    """
 
     search = validate_sequence_search(expression=motif, mode=search_mode)
     sequence_relation, sequence_parameters, sequence_columns = _sequence_relation(
         resource=resource,
         sidecar_path=sidecar_path,
     )
-    raw_header_sql = (
-        "COALESCE(s.raw_header, '')" if "raw_header" in sequence_columns else "''"
-    )
+    raw_header_sql = "COALESCE(s.raw_header, '')" if "raw_header" in sequence_columns else "''"
     source_fasta_sql = (
         "COALESCE(s.source_fasta, '')" if "source_fasta" in sequence_columns else "''"
     )
@@ -459,8 +615,8 @@ def motif_group_members(
             " SELECT DISTINCT m.species_label, m.member_id, s.internal_id,"
             f"   {raw_header_sql} AS raw_header,"
             f"   {source_fasta_sql} AS source_fasta,"
-            "   upper(rtrim(s.sequence, '*')) AS clean_sequence,"
-            "   s.sequence IS NOT NULL AND length(rtrim(s.sequence, '*')) > 0"
+            "   upper(rtrim(trim(s.sequence), '*')) AS clean_sequence,"
+            "   s.sequence IS NOT NULL AND length(rtrim(trim(s.sequence), '*')) > 0"
             "     AS sequence_available"
             f" FROM {table_name} AS m LEFT JOIN {sequence_relation} AS s"
             " ON s.species_label = m.species_label AND s.member_id = m.member_id"
@@ -486,7 +642,15 @@ def motif_group_members(
 def _sequence_relation(
     *, resource: ResourceIdentity, sidecar_path: Path | None
 ) -> tuple[str, list[Any], frozenset[str]]:
-    """Return a controlled embedded or external sequence relation for one query."""
+    """Return a controlled embedded or external sequence relation for one query.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+        sidecar_path: Explicit sequence Parquet path; None selects embedded evidence.
+
+    Returns:
+        A controlled embedded or external sequence relation for one query.
+    """
 
     if sidecar_path is not None:
         source = validate_sequence_sidecar(path=sidecar_path)
@@ -514,20 +678,30 @@ def _sequence_relation(
 def _embedded_sequence_columns_cached(
     *, database_path: str, size_bytes: int, modified_ns: int
 ) -> tuple[str, ...]:
-    """Validate columns in one unchanged embedded protein-sequence relation."""
+    """Validate columns in one unchanged embedded protein-sequence relation.
+
+    Args:
+        database_path: Path to the completed DuckDB database.
+        size_bytes: Source length in bytes used to invalidate cached data.
+        modified_ns: Modification timestamp in nanoseconds used to invalidate cached data.
+
+    Returns:
+        Sorted column names in the embedded sequence table.
+    """
 
     del size_bytes, modified_ns
     connection = connect_read_only(database_path=Path(database_path))
     try:
         description = connection.execute("DESCRIBE protein_sequences").fetchall()
+        if REQUIRED_COLUMNS.issubset(row[0] for row in description):
+            _check_sequence_keys(connection=connection)
     finally:
         connection.close()
     columns = {str(row[0]) for row in description}
     missing = sorted(REQUIRED_COLUMNS - columns)
     if missing:
         raise InputValidationError(
-            "Embedded protein-sequence relation lacks required columns: "
-            + "; ".join(missing)
+            "Embedded protein-sequence relation lacks required columns: " + "; ".join(missing)
         )
     return tuple(sorted(columns))
 
@@ -540,7 +714,18 @@ def _validate_summary_filters(
     maximum_rows: int,
     group_type: str,
 ) -> None:
-    """Reject unsafe or contradictory sequence-summary controls."""
+    """Reject unsafe or contradictory sequence-summary controls.
+
+    Args:
+        threshold: Minimum fraction of assessed proteins matching the search, inclusive.
+        minimum_species: Minimum distinct primary species with sequence evidence.
+        minimum_proteins: Minimum primary proteins with sequence evidence.
+        maximum_rows: Upper bound on rows returned after all filters.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     if not 0.0 <= threshold <= 1.0:
         raise InputValidationError("Matching threshold must be between zero and one.")
@@ -559,7 +744,16 @@ def _validate_summary_filters(
 def _normalise_species(
     *, values: Sequence[str], fallback: Sequence[str], allow_empty: bool = False
 ) -> tuple[str, ...]:
-    """Return unique non-empty species labels or a validated fallback."""
+    """Return unique non-empty species labels or a validated fallback.
+
+    Args:
+        values: Values (Sequence[str]).
+        fallback: Default labels used when the selection is omitted.
+        allow_empty: Whether an empty result is permitted.
+
+    Returns:
+        Unique non-empty species labels or a validated fallback.
+    """
 
     normalised = tuple(sorted({str(value).strip() for value in values if str(value).strip()}))
     if normalised:
@@ -573,7 +767,14 @@ def _normalise_species(
 
 
 def _membership_table(*, group_type: str) -> str:
-    """Return the allow-listed membership relation for a group type."""
+    """Return the allow-listed membership relation for a group type.
+
+    Args:
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+
+    Returns:
+        The allow-listed membership relation for a group type.
+    """
 
     tables = {
         "HOG": "hog_memberships",
@@ -586,7 +787,14 @@ def _membership_table(*, group_type: str) -> str:
 
 
 def _match_predicate_sql(*, search: SequenceSearch) -> str:
-    """Return a fixed SQL fragment for the validated search mode."""
+    """Return a fixed SQL fragment for the validated search mode.
+
+    Args:
+        search: Validated pattern, matching mode and query expression.
+
+    Returns:
+        A fixed SQL fragment for the validated search mode.
+    """
 
     if search.mode == EXACT_C_TERMINAL:
         return "ends_with(clean_sequence, ?)"
@@ -594,7 +802,14 @@ def _match_predicate_sql(*, search: SequenceSearch) -> str:
 
 
 def _matched_text_sql(*, search: SequenceSearch) -> str:
-    """Return a fixed SQL fragment extracting the first sequence match."""
+    """Return a fixed SQL fragment extracting the first sequence match.
+
+    Args:
+        search: Validated pattern, matching mode and query expression.
+
+    Returns:
+        A fixed SQL fragment extracting the first sequence match.
+    """
 
     if search.mode == EXACT_C_TERMINAL:
         return "CASE WHEN ends_with(clean_sequence, ?) THEN right(clean_sequence, ?) ELSE '' END"
@@ -602,14 +817,15 @@ def _matched_text_sql(*, search: SequenceSearch) -> str:
 
 
 def _matched_text_parameters(*, search: SequenceSearch) -> list[Any]:
-    """Return parameters corresponding to the fixed match-extraction SQL."""
+    """Return parameters corresponding to the fixed match-extraction SQL.
+
+    Args:
+        search: Validated pattern, matching mode and query expression.
+
+    Returns:
+        Parameters corresponding to the fixed match-extraction SQL.
+    """
 
     if search.mode == EXACT_C_TERMINAL:
         return [search.query_expression, len(search.query_expression)]
     return [search.query_expression]
-
-
-def _split_species(value: Any) -> set[str]:
-    """Parse a semicolon-delimited species aggregation."""
-
-    return {item for item in str(value or "").split("; ") if item}

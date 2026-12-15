@@ -61,6 +61,9 @@ def render_focus_clusters(
         service: Read-only query service for the resource.
         cache_dir: Persistent on-demand analysis sidecar.
         focus_path_text: Optional launcher-provided custom authority path.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
 
     st.header("Focus protein clusters")
@@ -249,7 +252,16 @@ def render_focus_clusters(
 def load_focus_authority(
     *, focus_path_text: str, uploaded_data: bytes | None, uploaded_name: str = ""
 ) -> FocusProteinAuthority:
-    """Load upload, launcher path or bundled E3 authority in clear precedence order."""
+    """Load upload, launcher path or bundled E3 authority in clear precedence order.
+
+    Args:
+        focus_path_text: Optional path to a replacement focus catalogue.
+        uploaded_data: Contents of the uploaded file in memory.
+        uploaded_name: Uploaded name (str).
+
+    Returns:
+        Upload, launcher path or bundled E3 authority in clear precedence order.
+    """
 
     if uploaded_data is not None:
         return parse_focus_proteins(
@@ -276,14 +288,30 @@ def load_focus_authority(
 def _read_focus_authority_cached(
     *, path_text: str, modified_ns: int, size_bytes: int
 ) -> FocusProteinAuthority:
-    """Cache a path authority by exact path, modification time and physical size."""
+    """Cache a path authority by exact path, modification time and physical size.
+
+    Args:
+        path_text: Path supplied by the operator or application.
+        modified_ns: Modification timestamp in nanoseconds used to invalidate cached data.
+        size_bytes: Source length in bytes used to invalidate cached data.
+
+    Returns:
+        FocusProteinAuthority: Read focus authority cached.
+    """
 
     del modified_ns, size_bytes
     return read_focus_proteins(path=Path(path_text))
 
 
 def _focus_record(*, row: Any) -> dict[str, Any]:
-    """Return one focus authority row with editable canonical headings."""
+    """Return one focus authority row with editable canonical headings.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        One focus authority row with editable canonical headings.
+    """
 
     return {
         "protein_identifier": row.identifier,
@@ -300,7 +328,15 @@ def _focus_record(*, row: Any) -> dict[str, Any]:
 def _display_focus_result(
     *, row: Mapping[str, Any], metadata: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """Return one focus-cluster result with provenance-rich readable headings."""
+    """Return one focus-cluster result with provenance-rich readable headings.
+
+    Args:
+        row: One record keyed by source column name.
+        metadata: Metadata (Mapping[str, Any]).
+
+    Returns:
+        One focus-cluster result with provenance-rich readable headings.
+    """
 
     identifiers = tuple(str(row["matched_focus_identifiers"]).split(";"))
     categories = sorted(
@@ -338,7 +374,14 @@ def _display_focus_result(
 
 
 def _focus_option(*, row: Mapping[str, Any]) -> str:
-    """Return one unambiguous focus-cluster selector label."""
+    """Return one unambiguous focus-cluster selector label.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        One unambiguous focus-cluster selector label.
+    """
 
     return (
         f"{row['group_type']} | {row['hierarchy_node'] or 'ROOT'} | {row['group_id']} "

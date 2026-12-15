@@ -129,7 +129,19 @@ def _write_membership_authority(
     species_statistics_handle: TextIO,
     worker_python: Path,
 ) -> tuple[int, int, int, set[str]]:
-    """Merge validated source fragments into one compressed authority."""
+    """Merge validated source fragments into one compressed authority.
+
+    Args:
+        path: Source membership table for the selected group authority.
+        sources: Sources (Sequence[tuple[Path, str, str]]).
+        run_id: Exact run identifier used to scope the group keys.
+        statistics_handle: Statistics handle (TextIO).
+        species_statistics_handle: Species statistics handle (TextIO).
+        worker_python: Interpreter used to launch the isolated analysis worker.
+
+    Returns:
+        Member, group and group-species counts and the species encountered.
+    """
 
     member_count = 0
     group_count = 0
@@ -224,7 +236,22 @@ def _run_worker(
     species_statistics_output: Path,
     metadata_output: Path,
 ) -> None:
-    """Execute one lean membership worker and diagnose abnormal termination."""
+    """Execute one lean membership worker and diagnose abnormal termination.
+
+    Args:
+        worker_python: Interpreter used to launch the isolated analysis worker.
+        source: Source file for the isolated worker.
+        run_id: Exact run identifier used to scope the group keys.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+        membership_output: Membership output (Path).
+        statistics_output: Statistics output (Path).
+        species_statistics_output: Species statistics output (Path).
+        metadata_output: Metadata output (Path).
+
+    Returns:
+        None.
+    """
 
     environment = dict(os.environ)
     environment["MALLOC_ARENA_MAX"] = "2"
@@ -276,7 +303,17 @@ def _read_worker_metadata(
     group_type: str,
     hierarchy_node: str,
 ) -> dict[str, Any]:
-    """Read and validate the small completion record from one worker."""
+    """Read and validate the small completion record from one worker.
+
+    Args:
+        path: Worker metadata file to validate.
+        source: Worker metadata file to validate.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+
+    Returns:
+        And validate the small completion record from one worker.
+    """
 
     if not path.is_file():
         raise PublicationError(f"Membership worker did not publish metadata: {path}")
@@ -335,7 +372,17 @@ def _append_fragment(
     expected_rows: int,
     role: str,
 ) -> None:
-    """Append one bounded text fragment while validating its row count."""
+    """Append one bounded text fragment while validating its row count.
+
+    Args:
+        source: Completed fragment to copy into the destination stream.
+        target: Target (TextIO).
+        expected_rows: Expected rows (int).
+        role: Role (str).
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     if not source.is_file():
         raise PublicationError(f"Membership worker lacks {role} fragment: {source}")
@@ -352,7 +399,15 @@ def _append_fragment(
 
 
 def _write_header(*, handle: TextIO, fields: Sequence[str]) -> None:
-    """Write a deterministic TSV heading without allocating row objects."""
+    """Write a deterministic TSV heading without allocating row objects.
+
+    Args:
+        handle: Handle (TextIO).
+        fields: Fields (Sequence[str]).
+
+    Returns:
+        None.
+    """
 
     if not fields or any(not field or "\t" in field or "\n" in field for field in fields):
         raise ValueError("TSV heading fields must be non-empty single-line values.")
@@ -370,7 +425,21 @@ def publish_membership_source(
     species_statistics_output: Path,
     metadata_output: Path,
 ) -> dict[str, Any]:
-    """Publish headerless fragments for exactly one OrthoFinder source table."""
+    """Publish headerless fragments for exactly one OrthoFinder source table.
+
+    Args:
+        source: Source of the unmodified OrthoFinder assignments.
+        run_id: Exact run identifier used to scope the group keys.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+        membership_output: Membership output (Path).
+        statistics_output: Statistics output (Path).
+        species_statistics_output: Species statistics output (Path).
+        metadata_output: Metadata output (Path).
+
+    Returns:
+        Publication statistics for the processed authority.
+    """
 
     outputs = tuple(
         Path(path).expanduser().resolve()
@@ -484,14 +553,27 @@ def _write_accumulator_statistics(
     statistics_writer: csv.DictWriter,
     species_statistics_writer: csv.DictWriter,
 ) -> None:
-    """Write one group's summary and represented-species rows."""
+    """Write one group's summary and represented-species rows.
+
+    Args:
+        accumulator: Accumulator (GroupAccumulator).
+        statistics_writer: Statistics writer (csv.DictWriter).
+        species_statistics_writer: Species statistics writer (csv.DictWriter).
+
+    Returns:
+        None.
+    """
 
     statistics_writer.writerow(accumulator.to_record())
     species_statistics_writer.writerows(accumulator.to_species_records())
 
 
 def peak_rss_mib() -> float:
-    """Return the current process's peak resident set size in MiB."""
+    """Return the current process's peak resident set size in MiB.
+
+    Returns:
+        The current process's peak resident set size in MiB.
+    """
 
     maximum = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     divisor = 1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0
@@ -499,7 +581,11 @@ def peak_rss_mib() -> float:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Return the named-option parser for one private membership worker."""
+    """Return the named-option parser for one private membership worker.
+
+    Returns:
+        The named-option parser for one private membership worker.
+    """
 
     parser = argparse.ArgumentParser(
         prog="python -m orthofinder_results.membership_publication",
@@ -521,7 +607,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run one membership worker and return its process status."""
+    """Run one membership worker and return its process status.
+
+    Args:
+        argv: Named command-line options, or None to use the process arguments.
+
+    Returns:
+        Process exit status, with zero indicating success.
+    """
 
     arguments = build_parser().parse_args(argv)
     logging.basicConfig(

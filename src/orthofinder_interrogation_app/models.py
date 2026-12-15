@@ -98,7 +98,11 @@ class GroupSearchFilters:
     page_number: int = 1
 
     def __post_init__(self) -> None:
-        """Reject contradictory or unsafe search controls."""
+        """Reject contradictory or unsafe search controls.
+
+        Returns:
+            None. Invalid input raises an exception.
+        """
 
         if self.include_mode not in INCLUDE_MODES:
             raise InputValidationError(f"Unsupported include mode: {self.include_mode}")
@@ -140,7 +144,11 @@ class GroupSearchFilters:
 
     @property
     def offset(self) -> int:
-        """Return the zero-based SQL offset for the requested page."""
+        """Return the zero-based SQL offset for the requested page.
+
+        Returns:
+            The zero-based SQL offset for the requested page.
+        """
 
         return (self.page_number - 1) * self.page_size
 
@@ -169,7 +177,11 @@ class DistanceResultFilters:
     computation_status: str = ""
 
     def __post_init__(self) -> None:
-        """Normalise text and reject NUL-containing filter values."""
+        """Normalise text and reject NUL-containing filter values.
+
+        Returns:
+            None.
+        """
 
         for field_name in ("group_type", "distance_method", "computation_status"):
             value = getattr(self, field_name)
@@ -212,7 +224,11 @@ class ProteinSearchFilters:
     maximum_rows: int = 500
 
     def __post_init__(self) -> None:
-        """Normalise identifiers and reject ambiguous or expensive requests."""
+        """Normalise identifiers and reject ambiguous or expensive requests.
+
+        Returns:
+            None.
+        """
 
         if not isinstance(self.query, str):
             raise InputValidationError("Protein query must be text.")
@@ -258,7 +274,11 @@ class ProteinSearchPage:
 
     @property
     def truncated(self) -> bool:
-        """Return whether additional matching rows were deliberately omitted."""
+        """Return whether additional matching rows were deliberately omitted.
+
+        Returns:
+            True if additional matching rows were deliberately omitted.
+        """
 
         return self.total_rows > len(self.rows)
 
@@ -280,7 +300,11 @@ class FocusClusterFilters:
     maximum_rows: int = 2_000
 
     def __post_init__(self) -> None:
-        """Normalise the authority and reject ambiguous or excessive queries."""
+        """Normalise the authority and reject ambiguous or excessive queries.
+
+        Returns:
+            None.
+        """
 
         if isinstance(self.protein_identifiers, (str, bytes)):
             raise InputValidationError("Focus proteins must be supplied as a sequence.")
@@ -326,7 +350,11 @@ class FocusClusterPage:
 
     @property
     def truncated(self) -> bool:
-        """Return whether matching clusters exceed the browser limit."""
+        """Return whether matching clusters exceed the browser limit.
+
+        Returns:
+            True if matching clusters exceed the browser limit.
+        """
 
         return self.total_rows > len(self.rows)
 
@@ -350,7 +378,11 @@ class TaxonomySearchFilters:
     page_number: int = 1
 
     def __post_init__(self) -> None:
-        """Reject ambiguous authorities and unsafe statistical controls."""
+        """Reject ambiguous authorities and unsafe statistical controls.
+
+        Returns:
+            None. Invalid input raises an exception.
+        """
 
         if not self.group_type.strip():
             raise InputValidationError("Taxonomy search requires one exact group type.")
@@ -381,7 +413,11 @@ class TaxonomySearchFilters:
 
     @property
     def offset(self) -> int:
-        """Return the zero-based result offset."""
+        """Return the zero-based result offset.
+
+        Returns:
+            The zero-based result offset.
+        """
 
         return (self.page_number - 1) * self.page_size
 
@@ -427,6 +463,9 @@ def _validate_optional_range(*, minimum: int | None, maximum: int | None, label:
         minimum: Optional lower bound.
         maximum: Optional upper bound.
         label: User-facing range name.
+
+    Returns:
+        None. Invalid input raises an exception.
 
     Raises:
         InputValidationError: If either bound is negative or the range is reversed.

@@ -84,6 +84,9 @@ class DistanceAnalysisProvider:
             cache_dir: Writable sidecar location outside the completed resource.
             report_catalog: Optional schema-2-compatible embedded visual catalogue.
 
+        Returns:
+            None.
+
         Raises:
             InputValidationError: If the cache would be created inside the resource.
         """
@@ -340,7 +343,14 @@ class DistanceAnalysisProvider:
         return tree_record, newick_text
 
     def _report_entry(self, *, key: GroupKey) -> dict[str, Any] | None:
-        """Return a report visual for one exact group key when present."""
+        """Return a report visual for one exact group key when present.
+
+        Args:
+            key: Exact run, authority, node and group identifier.
+
+        Returns:
+            A report visual for one exact group key when present.
+        """
 
         if self.report_catalog is None:
             return None
@@ -358,7 +368,21 @@ class DistanceAnalysisProvider:
         tree_record: Mapping[str, Any] | None,
         newick_text: str | None,
     ) -> GroupAnalysis:
-        """Build one shared visual and table record from exact pair rows."""
+        """Build one shared visual and table record from exact pair rows.
+
+        Args:
+            key: Exact run, authority, node and group identifier.
+            group: Group (Mapping[str, Any]).
+            rows: Records to process in the supplied order.
+            summary: Summary (Mapping[str, Any]).
+            nearest_neighbours: Upper bound on neighbours retained per protein.
+            source: Source (str).
+            tree_record: Tree record (Mapping[str, Any] | None).
+            newick_text: Newick text (str | None).
+
+        Returns:
+            One shared visual and table record from exact pair rows.
+        """
 
         displayed_ids = {
             str(row[field]) for row in rows for field in ("member_a", "member_b")
@@ -424,7 +448,18 @@ class DistanceAnalysisProvider:
         nearest_neighbours: int,
         required_members: Sequence[str],
     ) -> Path:
-        """Return a content-addressed sidecar cache path."""
+        """Return a content-addressed sidecar cache path.
+
+        Args:
+            key: Exact run, authority, node and group identifier.
+            tree_record: Tree record (Mapping[str, Any]).
+            max_members: Maximum number of proteins admitted to the calculation.
+            nearest_neighbours: Upper bound on neighbours retained per protein.
+            required_members: Protein identifiers that must all be present.
+
+        Returns:
+            A content-addressed sidecar cache path.
+        """
 
         identity = {
             "cache_format": CACHE_FORMAT_VERSION,
@@ -458,7 +493,15 @@ def default_cache_directory() -> Path:
 
 
 def _validate_analysis_controls(*, max_members: int, nearest_neighbours: int) -> None:
-    """Validate bounded analysis controls."""
+    """Validate bounded analysis controls.
+
+    Args:
+        max_members: Maximum number of proteins admitted to the calculation.
+        nearest_neighbours: Upper bound on neighbours retained per protein.
+
+    Returns:
+        None. Invalid input raises an exception.
+    """
 
     if not 2 <= max_members <= MAX_ANALYSIS_MEMBERS:
         raise InputValidationError(
@@ -509,7 +552,15 @@ def _normalise_required_members(
 def _distance_rows_contain_members(
     *, rows: Sequence[Mapping[str, Any]], required_members: Sequence[str]
 ) -> bool:
-    """Return whether distance endpoints contain every required protein."""
+    """Return whether distance endpoints contain every required protein.
+
+    Args:
+        rows: Records to process in the supplied order.
+        required_members: Protein identifiers that must all be present.
+
+    Returns:
+        True if distance endpoints contain every required protein.
+    """
 
     if not required_members:
         return True
@@ -524,7 +575,15 @@ def _distance_rows_contain_members(
 def _report_contains_members(
     *, entry: Mapping[str, Any] | None, required_members: Sequence[str]
 ) -> bool:
-    """Return whether an embedded report matrix contains required proteins."""
+    """Return whether an embedded report matrix contains required proteins.
+
+    Args:
+        entry: Individual record to process in this step.
+        required_members: Protein identifiers that must all be present.
+
+    Returns:
+        True if an embedded report matrix contains required proteins.
+    """
 
     if not required_members:
         return True
@@ -544,14 +603,30 @@ def _report_contains_members(
 def _analysis_contains_members(
     *, analysis: GroupAnalysis, required_members: Sequence[str]
 ) -> bool:
-    """Return whether a cached analysis contains every required protein."""
+    """Return whether a cached analysis contains every required protein.
+
+    Args:
+        analysis: Group analysis containing the available evidence.
+        required_members: Protein identifiers that must all be present.
+
+    Returns:
+        True if a cached analysis contains every required protein.
+    """
 
     observed = {str(row.get("member_id", "")) for row in analysis.members}
     return set(required_members).issubset(observed)
 
 
 def _validate_cache_directory(*, cache_dir: Path, resource_path: Path) -> Path:
-    """Resolve a sidecar cache path and reject resource-internal writes."""
+    """Resolve a sidecar cache path and reject resource-internal writes.
+
+    Args:
+        cache_dir: Directory for reusable results outside the published resource.
+        resource_path: Root of the completed read-only resource.
+
+    Returns:
+        Resolved directory for the external cache.
+    """
 
     cache = Path(cache_dir).expanduser().resolve()
     resource = Path(resource_path).expanduser().resolve()
@@ -568,7 +643,15 @@ def _member_aliases(
     members: tuple[dict[str, Any], ...],
     sequence_aliases: tuple[dict[str, Any], ...],
 ) -> tuple[tuple[str, ...], dict[str, dict[str, str]]]:
-    """Build unambiguous canonical member aliases for tree-leaf resolution."""
+    """Build unambiguous canonical member aliases for tree-leaf resolution.
+
+    Args:
+        members: Protein members in the current group.
+        sequence_aliases: Sequence aliases (tuple[dict[str, Any], ...]).
+
+    Returns:
+        Unambiguous canonical member aliases for tree-leaf resolution.
+    """
 
     species_by_member: dict[str, set[str]] = defaultdict(set)
     for row in members:
@@ -607,7 +690,15 @@ def _member_aliases(
 def _decorate_distance_rows(
     *, rows: tuple[dict[str, Any], ...], members: tuple[dict[str, Any], ...]
 ) -> tuple[dict[str, Any], ...]:
-    """Add exact endpoint species to long-form distance rows."""
+    """Add exact endpoint species to long-form distance rows.
+
+    Args:
+        rows: Records to process in the supplied order.
+        members: Protein members in the current group.
+
+    Returns:
+        Distance records with display labels and supporting evidence.
+    """
 
     species_by_member: dict[str, str] = {}
     for row in members:
@@ -639,7 +730,16 @@ def _decorate_distance_rows(
 def _analysis_from_report(
     *, key: GroupKey, group: Mapping[str, Any], entry: Mapping[str, Any]
 ) -> GroupAnalysis:
-    """Recover exact displayed rows from a validated schema-2 report matrix."""
+    """Recover exact displayed rows from a validated schema-2 report matrix.
+
+    Args:
+        key: Exact run, authority, node and group identifier.
+        group: Group (Mapping[str, Any]).
+        entry: Individual record to process in this step.
+
+    Returns:
+        Persisted analysis of the requested group, reconstructed from the report.
+    """
 
     raw_members = entry.get("members")
     matrix = entry.get("distanceMatrix")
@@ -720,13 +820,27 @@ def _analysis_from_report(
 
 
 def _catalog_key(*, key: GroupKey) -> str:
-    """Return the report's collision-safe group key."""
+    """Return the report's collision-safe group key.
+
+    Args:
+        key: Exact run, authority, node and group identifier.
+
+    Returns:
+        The report's collision-safe group key.
+    """
 
     return "|".join((key.group_type, key.hierarchy_node, key.group_id))
 
 
 def _analysis_record(*, analysis: GroupAnalysis) -> dict[str, Any]:
-    """Serialise one analysis for a content-addressed sidecar cache."""
+    """Serialise one analysis for a content-addressed sidecar cache.
+
+    Args:
+        analysis: Group analysis containing the available evidence.
+
+    Returns:
+        One analysis for a content-addressed sidecar cache.
+    """
 
     return {
         "cache_format": CACHE_FORMAT_VERSION,
@@ -747,7 +861,15 @@ def _analysis_record(*, analysis: GroupAnalysis) -> dict[str, Any]:
 
 
 def _read_cached_analysis(*, path: Path, expected_key: GroupKey) -> GroupAnalysis | None:
-    """Return a validated cached analysis or ignore a corrupt sidecar safely."""
+    """Return a validated cached analysis or ignore a corrupt sidecar safely.
+
+    Args:
+        path: Cache file associated with the requested group.
+        expected_key: Expected key (GroupKey).
+
+    Returns:
+        A validated cached analysis or ignore a corrupt sidecar safely.
+    """
 
     if not path.is_file():
         return None
@@ -768,7 +890,15 @@ def _read_cached_analysis(*, path: Path, expected_key: GroupKey) -> GroupAnalysi
 def _cached_analysis_from_record(
     *, record: object, expected_key: GroupKey
 ) -> GroupAnalysis:
-    """Validate a decoded cache object and reconstruct its immutable model."""
+    """Validate a decoded cache object and reconstruct its immutable model.
+
+    Args:
+        record: Individual record to process in this step.
+        expected_key: Expected key (GroupKey).
+
+    Returns:
+        Group analysis checked against the requested cache identity.
+    """
 
     if not isinstance(record, dict) or record.get("cache_format") != CACHE_FORMAT_VERSION:
         raise InputValidationError("Cached analysis format is unsupported.")
@@ -807,7 +937,15 @@ def _cached_analysis_from_record(
 
 
 def _write_cached_analysis(*, path: Path, analysis: GroupAnalysis) -> None:
-    """Atomically publish one compressed sidecar cache record."""
+    """Atomically publish one compressed sidecar cache record.
+
+    Args:
+        path: Destination for the serialised group analysis.
+        analysis: Group analysis containing the available evidence.
+
+    Returns:
+        None.
+    """
 
     path.parent.mkdir(parents=True, exist_ok=True)
     incoming = path.with_name(f".{path.name}.incoming.{uuid.uuid4().hex}")

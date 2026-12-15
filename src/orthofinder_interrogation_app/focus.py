@@ -79,18 +79,30 @@ class FocusProteinAuthority:
 
     @property
     def enabled_records(self) -> tuple[FocusProtein, ...]:
-        """Return enabled focus proteins in deterministic identifier order."""
+        """Return enabled focus proteins in deterministic identifier order.
+
+        Returns:
+            Enabled focus proteins in deterministic identifier order.
+        """
 
         return tuple(row for row in self.records if row.enabled)
 
     @property
     def identifiers(self) -> tuple[str, ...]:
-        """Return exact enabled identifiers for a bounded cluster query."""
+        """Return exact enabled identifiers for a bounded cluster query.
+
+        Returns:
+            Exact enabled identifiers for a bounded cluster query.
+        """
 
         return tuple(row.identifier for row in self.enabled_records)
 
     def summary(self) -> dict[str, int]:
-        """Return complete, enabled and annotated focus-record counts."""
+        """Return complete, enabled and annotated focus-record counts.
+
+        Returns:
+            Complete, enabled and annotated focus-record counts.
+        """
 
         enabled = self.enabled_records
         return {
@@ -376,7 +388,11 @@ def parse_focus_proteins(
 
 
 def focus_template() -> bytes:
-    """Return a small editable TSV demonstrating the custom focus contract."""
+    """Return a small editable TSV demonstrating the custom focus contract.
+
+    Returns:
+        A small editable TSV demonstrating the custom focus contract.
+    """
 
     output = io.StringIO(newline="")
     writer = csv.DictWriter(
@@ -476,7 +492,15 @@ def _first_populated(*, row: dict[str, str], columns: tuple[str, ...]) -> str:
 
 
 def _parse_enabled(*, value: str, line_number: int) -> bool:
-    """Parse an optional explicit Boolean enable flag."""
+    """Parse an optional explicit Boolean enable flag.
+
+    Args:
+        value: Value (str).
+        line_number: One-based source line for diagnostics.
+
+    Returns:
+        An optional explicit Boolean enable flag.
+    """
 
     normalised = value.strip().casefold()
     if normalised in {"true", "yes", "1", "enabled", ""}:

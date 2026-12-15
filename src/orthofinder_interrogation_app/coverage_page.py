@@ -103,6 +103,9 @@ def render_selection_coverage_tree(
         taxonomy_path_text: Optional reviewed mapping supplied at launch.
         expected_path_text: Optional expected-taxon universe supplied at launch.
         focus_path_text: Optional custom protein focus supplied at launch.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
 
     st.header("Selection coverage tree")
@@ -416,7 +419,15 @@ def render_selection_coverage_tree(
 def _render_coverage_run(
     *, run: SelectionCoverageRun, service: OrthoFinderQueryService
 ) -> None:
-    """Render one internally synchronised last-valid selection result."""
+    """Render one internally synchronised last-valid selection result.
+
+    Args:
+        run: Run (SelectionCoverageRun).
+        service: Read-only query service bound to the current run.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.subheader("Current valid selection")
     for statement in selection_summary(selection=run.selection):
@@ -580,7 +591,14 @@ def _render_coverage_run(
 
 
 def _render_node_actions(*, run: SelectionCoverageRun) -> None:
-    """Offer keyboard-accessible valid actions for a clicked or selected tree node."""
+    """Offer keyboard-accessible valid actions for a clicked or selected tree node.
+
+    Args:
+        run: Run (SelectionCoverageRun).
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     options = {
         f"{node.taxon_name} | {node.taxon_rank} | {node.taxon_id}": node.taxon_id
@@ -642,7 +660,16 @@ def _render_node_actions(*, run: SelectionCoverageRun) -> None:
 def _add_node_selector(
     *, selector_type: str, taxon_id: str, run: SelectionCoverageRun
 ) -> None:
-    """Add one tree-node predicate through the same multiselect widget state."""
+    """Add one tree-node predicate through the same multiselect widget state.
+
+    Args:
+        selector_type: Kind of identifier accepted by this control.
+        taxon_id: NCBI identifier of the focal taxon.
+        run: Run (SelectionCoverageRun).
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     key = _SELECTOR_KEYS[selector_type]
     label = next(
@@ -658,7 +685,15 @@ def _add_node_selector(
 
 
 def _clear_node_selectors(*, taxon_id: str, run: SelectionCoverageRun) -> None:
-    """Remove one node from every selector widget and rebuild synchronously."""
+    """Remove one node from every selector widget and rebuild synchronously.
+
+    Args:
+        taxon_id: NCBI identifier of the focal taxon.
+        run: Run (SelectionCoverageRun).
+
+    Returns:
+        None.
+    """
 
     labels = _node_options(graph=run.graph)
     target_labels = {label for label, identifier in labels.items() if identifier == taxon_id}
@@ -674,7 +709,17 @@ def _clear_node_selectors(*, taxon_id: str, run: SelectionCoverageRun) -> None:
 def _open_passing_group(
     *, run_id: str, group_type: str, hierarchy_node: str, group_id: str
 ) -> None:
-    """Store one validated passing group and move to the cluster explorer."""
+    """Store one validated passing group and move to the cluster explorer.
+
+    Args:
+        run_id: Exact run identifier used to scope the group keys.
+        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        hierarchy_node: Species-tree node for HOGs, or an empty string for flat groups.
+        group_id: Exact group label within this run, authority and node.
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     from .evolutionary_page import _store_active_group
 
@@ -694,10 +739,25 @@ def _selection_from_widgets(
     graph: TaxonomyGraph,
     node_options: Mapping[str, str],
 ) -> SelectionSpec:
-    """Translate visible selector labels into one validated domain selection."""
+    """Translate visible selector labels into one validated domain selection.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        node_options: Node options (Mapping[str, str]).
+
+    Returns:
+        SelectionSpec: Selection from widgets.
+    """
 
     def values(selector_type: str) -> tuple[str, ...]:
-        """Resolve one widget's labels without accepting stale or invented values."""
+        """Resolve one widget's labels without accepting stale or invented values.
+
+        Args:
+            selector_type: Kind of identifier accepted by this control.
+
+        Returns:
+            One widget's labels without accepting stale or invented values.
+        """
 
         labels = tuple(st.session_state.get(_SELECTOR_KEYS[selector_type], ()))
         unknown = tuple(label for label in labels if label not in node_options)
@@ -723,7 +783,16 @@ def _load_taxonomy_authority(
     taxonomy_path_text: str,
     uploaded_data: bytes | None,
 ) -> TaxonomyAuthority | None:
-    """Load upload, launcher path or exact-label packaged study default."""
+    """Load upload, launcher path or exact-label packaged study default.
+
+    Args:
+        expected_species: Exact species labels against which to check the mapping.
+        taxonomy_path_text: Optional path to a reviewed species-to-taxonomy mapping.
+        uploaded_data: Contents of the uploaded file in memory.
+
+    Returns:
+        Upload, launcher path or exact-label packaged study default.
+    """
 
     if uploaded_data is not None:
         return parse_taxonomy_mapping(data=uploaded_data, expected_species=expected_species)
@@ -738,7 +807,16 @@ def _load_taxonomy_authority(
 def _load_expected_authority(
     *, graph: TaxonomyGraph, expected_path_text: str, uploaded_data: bytes | None
 ) -> ExpectedTaxaAuthority:
-    """Load an explicit expected universe or use reviewed input taxa by default."""
+    """Load an explicit expected universe or use reviewed input taxa by default.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+        expected_path_text: Optional path to the expected taxon authority.
+        uploaded_data: Contents of the uploaded file in memory.
+
+    Returns:
+        An explicit expected universe or use reviewed input taxa by default.
+    """
 
     if uploaded_data is not None:
         return parse_expected_taxa(
@@ -752,7 +830,14 @@ def _load_expected_authority(
 
 
 def _node_options(*, graph: TaxonomyGraph) -> dict[str, str]:
-    """Return unique, deterministic selector labels for every reviewed graph node."""
+    """Return unique, deterministic selector labels for every reviewed graph node.
+
+    Args:
+        graph: Graph containing the nodes and edges for this selection.
+
+    Returns:
+        Unique, deterministic selector labels for every reviewed graph node.
+    """
 
     return {
         f"{node.name} | {node.rank} | ID {node.taxon_id}": node.taxon_id
@@ -764,7 +849,14 @@ def _node_options(*, graph: TaxonomyGraph) -> dict[str, str]:
 
 
 def _resource_identity(*, service: OrthoFinderQueryService) -> str:
-    """Return a small immutable resource-manifest checksum or database identity."""
+    """Return a small immutable resource-manifest checksum or database identity.
+
+    Args:
+        service: Read-only query service bound to the current run.
+
+    Returns:
+        A small immutable resource-manifest checksum or database identity.
+    """
 
     root = service.resource.resource_path
     manifest = (
@@ -782,7 +874,14 @@ def _resource_identity(*, service: OrthoFinderQueryService) -> str:
 
 
 def _coverage_display(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return readable headings for one taxon coverage record."""
+    """Return readable headings for one taxon coverage record.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Readable headings for one taxon coverage record.
+    """
 
     return {
         "Taxon ID": row["taxon_id"],
@@ -798,7 +897,14 @@ def _coverage_display(*, row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _evaluation_display(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return readable headings for one group predicate evaluation."""
+    """Return readable headings for one group predicate evaluation.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Readable headings for one group predicate evaluation.
+    """
 
     return {
         "Group system": row["group_type"],

@@ -124,7 +124,16 @@ def force_directed_html(
 def _node_colour(
     *, raw_node: Mapping[str, Any], selected: bool, medoid: bool
 ) -> dict[str, Any]:
-    """Return selected, medoid and default node colours."""
+    """Return selected, medoid and default node colours.
+
+    Args:
+        raw_node: Raw node (Mapping[str, Any]).
+        selected: Selected (bool).
+        medoid: Medoid (bool).
+
+    Returns:
+        Selected, medoid and default node colours.
+    """
 
     raw_colour = raw_node.get("color")
     if isinstance(raw_colour, dict):
@@ -141,7 +150,14 @@ def _node_colour(
 
 
 def _network_options(*, physics_enabled: bool) -> str:
-    """Return deterministic local interaction and physics options as JSON text."""
+    """Return deterministic local interaction and physics options as JSON text.
+
+    Args:
+        physics_enabled: Physics enabled (bool).
+
+    Returns:
+        Deterministic local interaction and physics options as JSON text.
+    """
 
     enabled = "true" if physics_enabled else "false"
     return """

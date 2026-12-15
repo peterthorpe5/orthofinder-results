@@ -12,7 +12,7 @@ shift 2
 }
 
 echo "Host: $(hostname)"
-echo "Started: $(date --iso-8601=seconds)"
+echo "Started: $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 echo "Slurm job: ${SLURM_JOB_ID:-unavailable}"
 echo "Allocated CPUs: ${SLURM_CPUS_PER_TASK:-unavailable}"
 
@@ -41,4 +41,4 @@ fi
 
 "$PACKAGE_ROOT/run_orthofinder_results.sh" --conda-env "$CONDA_ENV" -- "$@"
 
-echo "Finished: $(date --iso-8601=seconds)"
+echo "Finished: $(date -u '+%Y-%m-%dT%H:%M:%SZ')"

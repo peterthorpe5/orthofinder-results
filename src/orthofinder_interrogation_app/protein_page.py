@@ -78,6 +78,9 @@ def render_protein_search(
         resource: Validated immutable resource identity.
         service: Read-only query service for the resource.
         cache_dir: Persistent on-demand analysis cache outside the resource.
+
+    Returns:
+        None. Updates the current Streamlit view.
     """
 
     st.header("Find a gene or protein")
@@ -305,7 +308,14 @@ def _result_group_key(*, row: Mapping[str, Any]) -> GroupKey:
 
 
 def _distance_status_label(*, value: object) -> str:
-    """Translate one stored-distance state without hiding unfamiliar codes."""
+    """Translate one stored-distance state without hiding unfamiliar codes.
+
+    Args:
+        value: Value (object).
+
+    Returns:
+        A plain-language description of distance availability.
+    """
 
     if value is None or str(value).strip() == "":
         return "Not calculated"

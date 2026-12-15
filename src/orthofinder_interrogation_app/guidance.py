@@ -525,6 +525,9 @@ def render_graph_guidance(*, key: str) -> None:
     Args:
         key: Stable graph registry key.
 
+    Returns:
+        None. Updates the current Streamlit view.
+
     Raises:
         RuntimeError: If Streamlit is unavailable.
         InputValidationError: If the graph key is unknown.

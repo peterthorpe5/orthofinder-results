@@ -33,6 +33,7 @@ from orthofinder_interrogation_app.launcher import (
     EXPECTED_TAXA_ENVIRONMENT_VARIABLE,
     FOCUS_ENVIRONMENT_VARIABLE,
     LOG_ENVIRONMENT_VARIABLE,
+    MODE_ENV,
     RESOURCE_ENVIRONMENT_VARIABLE,
     TAXONOMY_ENVIRONMENT_VARIABLE,
     TERMINAL_MOTIF_ENVIRONMENT_VARIABLE,
@@ -56,6 +57,9 @@ from orthofinder_results.io_utils import configure_logging
 _LOGGER = logging.getLogger("orthofinder_interrogation_app.app")
 _PAGES = (
     "Overview",
+    "C-terminal motif conservation",
+    "RNA-seq explorer",
+    "Protein signatures",
     "Focus protein clusters",
     "Find a protein",
     "Find groups",
@@ -66,8 +70,6 @@ _PAGES = (
     "All distance results",
     "Taxonomic search",
     "Selection coverage tree",
-    "C-terminal motif conservation",
-    "RNA-seq explorer",
     "Offline report",
     "Methods",
     "Glossary",
@@ -75,6 +77,7 @@ _PAGES = (
 )
 _PAGE_LABELS = {
     "Overview": "Summary",
+    "Protein signatures": "Protein signatures",
     "Focus protein clusters": "Focus protein clusters",
     "Find a protein": "Find a gene / protein",
     "Find groups": "Find groups",
@@ -167,7 +170,11 @@ _DISTANCE_STATUS_LABELS = {
 
 
 def main() -> None:
-    """Render the complete local read-only application."""
+    """Render the complete local read-only application.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     logo_path = Path(
         str(
@@ -184,6 +191,19 @@ def main() -> None:
     st.logo(str(logo_path), size="large")
     _inject_style()
     _configure_application_logging()
+    if os.environ.get(MODE_ENV) == "motif":
+        st.title("C-terminal conservation")
+        try:
+            resource = _open_resource_cached(path_text=os.environ[RESOURCE_ENVIRONMENT_VARIABLE])
+            st.caption(f"{resource.run_id} · Viewer {__version__}")
+            render_terminal_motif_page(
+                resource=resource,
+                sidecar_path_text=os.environ.get(TERMINAL_MOTIF_ENVIRONMENT_VARIABLE, ""),
+                taxonomy_path_text=os.environ.get(TAXONOMY_ENVIRONMENT_VARIABLE, ""),
+            )
+        except OrthoFinderResultsError as error:
+            st.error(str(error))
+        return
     st.title("OrthoFinder Interrogation")
     st.caption(
         "Search the complete group authority, calculate bounded tree distances on demand, "
@@ -297,6 +317,10 @@ def main() -> None:
                 expected_path_text=expected_path_text,
                 focus_path_text=focus_path_text,
             )
+        elif page_name == "Protein signatures":
+            from orthofinder_interrogation_app.signature_page import render_signatures
+
+            render_signatures(service=service)
         elif page_name == "C-terminal motif conservation":
             render_terminal_motif_page(
                 resource=resource,
@@ -323,7 +347,11 @@ def main() -> None:
 
 
 def _inject_style() -> None:
-    """Apply readable widths, metric styling and accessible navigation text."""
+    """Apply readable widths, metric styling and accessible navigation text.
+
+    Returns:
+        None. The operation completes in place.
+    """
 
     st.markdown(
         """
@@ -355,7 +383,11 @@ def _inject_style() -> None:
 
 
 def _configure_application_logging() -> None:
-    """Configure console and optional persistent logging for this process."""
+    """Configure console and optional persistent logging for this process.
+
+    Returns:
+        None.
+    """
 
     log_text = os.environ.get(LOG_ENVIRONMENT_VARIABLE, "").strip()
     configure_logging(log_path=Path(log_text) if log_text else None, verbose=False)
@@ -363,13 +395,27 @@ def _configure_application_logging() -> None:
 
 @st.cache_resource(show_spinner=False)
 def _open_resource_cached(*, path_text: str) -> Any:
-    """Validate one immutable completed resource once per app process."""
+    """Validate one immutable completed resource once per app process.
+
+    Args:
+        path_text: Path supplied by the operator or application.
+
+    Returns:
+        Validated identity and capabilities of the completed run.
+    """
 
     return open_resource(path=Path(path_text))
 
 
 def _render_resource_identity(*, resource: Any) -> None:
-    """Render concise immutable identity above every application page."""
+    """Render concise immutable identity above every application page.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     with st.expander("Resource identity", expanded=False):
         columns = st.columns(5)
@@ -406,9 +452,24 @@ def _render_resource_identity(*, resource: Any) -> None:
 
 
 def _render_overview(*, service: OrthoFinderQueryService) -> None:
-    """Render a guided landing page before exposing technical detail."""
+    """Render a guided landing page before exposing technical detail.
+
+    Args:
+        service: Read-only query service bound to the current run.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.header("Dataset summary")
+    for column, (page, label) in zip(
+        st.columns(3),
+        (("C-terminal motif conservation", "Check C-terminal N"),
+         ("RNA-seq explorer", "Inspect expression"),
+         ("Protein signatures", "Explore protein signatures")),
+        strict=True,
+    ):
+        column.button(label, on_click=_navigate_to, kwargs={"page": page}, width="stretch")
     render_page_guidance(key="overview")
     st.write(
         "This page is the starting point. It describes what is in the completed run, "
@@ -450,13 +511,13 @@ def _render_overview(*, service: OrthoFinderQueryService) -> None:
     )
     if counts["portable_tree_count"]:
         st.success(
-            "This schema-3 resource can calculate bounded patristic distances for any group "
+            "Resolved trees support bounded patristic distances for any group "
             "that maps unambiguously to a portable gene tree. Results use an external cache."
         )
     else:
         st.warning(
-            "This schema-2 resource preserves its precomputed pilot groups, but other groups "
-            "need a schema-3 rebuild before the app can calculate distances on demand."
+            "Only precomputed distances are available. Other groups "
+            "need portable gene trees to calculate distances on demand."
         )
     st.subheader("Choose your question")
     st.markdown("#### Which clusters contain our E3 proteins of interest?")
@@ -610,7 +671,14 @@ def _render_overview(*, service: OrthoFinderQueryService) -> None:
 
 
 def _render_group_search(*, service: OrthoFinderQueryService) -> None:
-    """Render progressive exact group filters and reusable selected-group actions."""
+    """Render progressive exact group filters and reusable selected-group actions.
+
+    Args:
+        service: Read-only query service bound to the current run.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.header("Find groups")
     render_page_guidance(key="group_search")
@@ -810,10 +878,25 @@ def _render_group_search(*, service: OrthoFinderQueryService) -> None:
 
 
 def _render_group_detail(*, service: OrthoFinderQueryService, key: GroupKey) -> None:
-    """Render one group's exact copy counts, members and persisted distance summary."""
+    """Render one group's exact copy counts, members and persisted distance summary.
+
+    Args:
+        service: Read-only query service bound to the current run.
+        key: Exact run, authority, node and group identifier.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     group = service.get_group(key=key)
     st.subheader(key.display_label())
+    if key.group_type == "HOG":
+        from orthofinder_interrogation_app.signature_page import open_signatures
+
+        st.button(
+            "Use HOG in Protein signatures", on_click=open_signatures,
+            kwargs={"run_id": key.run_id, "node": key.hierarchy_node, "group": key.group_id},
+        )
     columns = st.columns(4)
     columns[0].metric(
         "Proteins in group",
@@ -923,7 +1006,14 @@ def _render_group_detail(*, service: OrthoFinderQueryService, key: GroupKey) -> 
 
 
 def _render_offline_report(*, resource: Any) -> None:
-    """Expose the immutable offline report as a download."""
+    """Expose the immutable offline report as a download.
+
+    Args:
+        resource: Validated identity of the completed OrthoFinder run.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.header("Download the offline report")
     render_page_guidance(key="offline_report")
@@ -943,7 +1033,11 @@ def _render_offline_report(*, resource: Any) -> None:
 
 
 def _render_help() -> None:
-    """Render task-oriented help for navigating the application."""
+    """Render task-oriented help for navigating the application.
+
+    Returns:
+        None. Updates the current Streamlit view.
+    """
 
     st.header("Using the app")
     st.write(
@@ -1101,7 +1195,14 @@ def _render_help() -> None:
 
 
 def _display_authority_row(*, row: dict[str, Any]) -> dict[str, Any]:
-    """Return plain-language headings for one overview authority row."""
+    """Return plain-language headings for one overview authority row.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Plain-language headings for one overview authority row.
+    """
 
     return {
         "Group system": row["group_type"],
@@ -1116,7 +1217,14 @@ def _display_authority_row(*, row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _display_group_row(*, row: dict[str, Any]) -> dict[str, Any]:
-    """Return plain-language headings for a group-search row."""
+    """Return plain-language headings for a group-search row.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Plain-language headings for a group-search row.
+    """
 
     return {
         "Group system": row["group_type"],
@@ -1133,7 +1241,14 @@ def _display_group_row(*, row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _display_species_row(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return readable per-species copy-count fields for browser display."""
+    """Return readable per-species copy-count fields for browser display.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Readable per-species copy-count fields for browser display.
+    """
 
     return {
         "Species": row["species_label"],
@@ -1143,7 +1258,14 @@ def _display_species_row(*, row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _display_member_row(*, row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return readable membership fields while hiding repeated composite keys."""
+    """Return readable membership fields while hiding repeated composite keys.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        Readable membership fields while hiding repeated composite keys.
+    """
 
     return {
         "Species": row["species_label"],
@@ -1154,7 +1276,14 @@ def _display_member_row(*, row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _distance_status_label(*, value: object) -> str:
-    """Translate a stored computation code without discarding unknown provenance."""
+    """Translate a stored computation code without discarding unknown provenance.
+
+    Args:
+        value: Value (object).
+
+    Returns:
+        A plain-language description of distance availability.
+    """
 
     if value is None or str(value).strip() == "":
         return "Not calculated"
@@ -1163,7 +1292,14 @@ def _distance_status_label(*, value: object) -> str:
 
 
 def _column_config(*, descriptions: Mapping[str, str]) -> dict[str, Any]:
-    """Return Streamlit column definitions with hoverable help descriptions."""
+    """Return Streamlit column definitions with hoverable help descriptions.
+
+    Args:
+        descriptions: Help text keyed by displayed column name.
+
+    Returns:
+        Streamlit column definitions with hoverable help descriptions.
+    """
 
     return {
         label: st.column_config.Column(label=label, help=description)
@@ -1176,6 +1312,9 @@ def _navigate_to(*, page: str) -> None:
 
     Args:
         page: Exact internal page identifier.
+
+    Returns:
+        None. The operation completes in place.
 
     Raises:
         ValueError: If the page is not registered by the application.
@@ -1191,6 +1330,9 @@ def _open_group_in_explorer(*, key: GroupKey) -> None:
 
     Args:
         key: Collision-safe selected group key.
+
+    Returns:
+        None. The operation completes in place.
     """
 
     _store_active_group(key=key)
@@ -1198,7 +1340,14 @@ def _open_group_in_explorer(*, key: GroupKey) -> None:
 
 
 def _row_group_key(*, row: dict[str, Any]) -> GroupKey:
-    """Return one composite group key from a search result."""
+    """Return one composite group key from a search result.
+
+    Args:
+        row: One record keyed by source column name.
+
+    Returns:
+        One composite group key from a search result.
+    """
 
     return GroupKey(
         run_id=str(row["run_id"]),
@@ -1209,7 +1358,14 @@ def _row_group_key(*, row: dict[str, Any]) -> GroupKey:
 
 
 def _format_number(value: object) -> str:
-    """Format an optional numeric value without converting absence to zero."""
+    """Format an optional numeric value without converting absence to zero.
+
+    Args:
+        value: Value (object).
+
+    Returns:
+        An optional numeric value without converting absence to zero.
+    """
 
     if value is None:
         return "Unavailable"

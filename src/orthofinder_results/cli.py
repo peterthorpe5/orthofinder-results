@@ -423,6 +423,9 @@ def _validate_inspect_arguments(
     Args:
         parser: Parser used for a controlled error.
         args: Parsed arguments.
+
+    Returns:
+        None. Invalid input raises an exception.
     """
 
     if args.inspection_output is None:
@@ -451,6 +454,9 @@ def _validate_run_arguments(*, parser: argparse.ArgumentParser, args: argparse.N
     Args:
         parser: Parser used for a controlled error.
         args: Parsed arguments.
+
+    Returns:
+        None. Invalid input raises an exception.
     """
 
     missing = [
@@ -489,6 +495,9 @@ def _validate_e3_precursor_arguments(
     Args:
         parser: Parser used for controlled named-option errors.
         args: Parsed command-line arguments.
+
+    Returns:
+        None. Invalid input raises an exception.
     """
 
     missing = [
@@ -547,6 +556,9 @@ def _validate_dispersion_benchmark_arguments(
     Args:
         parser: Parser used for controlled named-option errors.
         args: Parsed command-line arguments.
+
+    Returns:
+        None. Invalid input raises an exception.
     """
 
     missing = [
@@ -606,6 +618,9 @@ def _validate_report_arguments(
     Args:
         parser: Parser used for a controlled error.
         args: Parsed arguments.
+
+    Returns:
+        None. Invalid input raises an exception.
     """
 
     missing = [
@@ -654,6 +669,9 @@ def _validate_coverage_arguments(
     Args:
         parser: Parser used for controlled named-option errors.
         args: Parsed command-line arguments.
+
+    Returns:
+        None. Invalid input raises an exception.
     """
 
     if args.resource_dir is None or args.taxonomy_map is None:
