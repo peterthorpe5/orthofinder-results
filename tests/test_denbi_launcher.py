@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -183,6 +185,38 @@ def test_remote_preflight_failure_does_not_start_services_or_tunnel(denbi):
     assert not any(
         name == "tmux" and args[0].startswith("new-") for name, args in calls(denbi=denbi)
     )
+
+
+def test_shell_arguments_and_macos_profile_digest(denbi):
+    """Check literal path transport and the shasum fallback without a live SSH server.
+
+    Args:
+        denbi: Local SSH, service and tmux doubles with an isolated executable directory.
+
+    Returns:
+        None. The app must receive the unmodified paths and the expected profile digest.
+    """
+    binaries = denbi.root / "environment" / "bin"
+    for utility in ("bash", "cksum", "cut", "mkdir", "shasum"):
+        source = shutil.which(utility)
+        assert source, f"Missing test dependency: {utility}"
+        (binaries / utility).symlink_to(source)
+    denbi.environment["PATH"] = str(binaries)
+    sidecar = str(denbi.root / """Pete's "set" & $HOME; * \\ sample''file.parquet'""")
+    taxonomy = str(denbi.root / "'taxonomy map'.tsv")
+    result = launch(
+        denbi=denbi, arguments=["--sequence-parquet", sidecar, "--taxonomy-map", taxonomy]
+    )
+    assert result.returncode == 0, result.stderr
+    app_args = next(
+        args for name, args in calls(denbi=denbi) if name == "orthofinder-interrogation-app"
+    )
+    assert app_args[app_args.index("--terminal-motif-parquet") + 1] == sidecar
+    assert app_args[app_args.index("--taxonomy-map") + 1] == taxonomy
+    state = json.loads((denbi.root / "state.json").read_text())
+    worker = state["windows"]["orthofinder-research:=worker"]
+    expected = hashlib.sha256(denbi.profile.read_bytes()).hexdigest()
+    assert worker["options"]["@orthofinder_signature"].endswith("|" + expected)
 
 
 def test_app_restart_preserves_worker_and_changed_profile_is_not_silently_reused(denbi):

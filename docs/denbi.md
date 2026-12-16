@@ -1,5 +1,12 @@
 # OrthoFinder on de.NBI / Sabrina
 
+To check the launcher while the server is offline, run
+`python -m pytest -q tests/test_denbi_launcher.py` in the repository.
+These tests simulate SSH, tmux and the remote services locally. They check
+paths with spaces and apostrophes and verify profile hashing with either
+`sha256sum` or `shasum -a 256`. A live connection is only needed to use the
+remote deployment. Local app launches with a local resource work independently.
+
 The app and analysis worker run on Sabrina, beside its installed DeepClust
 database. Your Mac displays the web interface through an SSH tunnel. Selected
 cluster extraction, DIAMOND reclustering, MAFFT alignment and FastTree analysis

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Launch the OrthoFinder app on Sabrina and open it through SSH on this Mac.
 # Usage: bash launch_orthofinder_denbi.sh --help
-# Bash 3.2+; no Python is embedded in this script. Version 1.0.0.
+# Bash 3.2+; no Python is embedded in this script. Version 1.0.1.
 
 set -Eeuo pipefail
 trap 'printf "[OrthoFinder] Unexpected failure at line %s (exit %s).\n" "$LINENO" "$?" >&2' ERR
@@ -50,7 +50,7 @@ USAGE
             exit 0
             ;;
         --version)
-            printf 'OrthoFinder Sabrina launcher 1.0.0\n'
+            printf 'OrthoFinder Sabrina launcher 1.0.1\n'
             exit 0
             ;;
         --no-browser) OF_OPEN_BROWSER="no" ;;
@@ -148,8 +148,18 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 
 of_remote_quote() {
-    # Quote one argument for the remote shell without evaluating its contents.
-    printf "'%s'" "${1//\'/\'\\\'\'}"
+    # Encode an argument for the remote login shell before it starts Bash.
+    #
+    # Args:
+    #     $1: One literal argument, which may be empty.
+    #
+    # Returns:
+    #     Prints a single quoted shell word. A literal apostrophe closes the
+    #     current word segment, appends a quoted apostrophe and reopens it.
+    # Keep quote characters in variables: Bash 3.2 and 5 parse backslashes
+    # differently inside an inline pattern replacement.
+    local apostrophe="'" escaped="'\"'\"'"
+    printf "'%s'" "${1//$apostrophe/$escaped}"
 }
 OF_REMOTE_COMMAND="bash -s --"
 for OF_VALUE in "$OF_MODE" "$OF_REMOTE_PORT" "$OF_RESTART_APP" "$OF_ENV" "$OF_CONFIG" \
@@ -157,7 +167,7 @@ for OF_VALUE in "$OF_MODE" "$OF_REMOTE_PORT" "$OF_RESTART_APP" "$OF_ENV" "$OF_CO
     OF_REMOTE_COMMAND+=" $(of_remote_quote "$OF_VALUE")"
 done
 
-printf '[OrthoFinder] Launcher v1.0.0: connecting to Sabrina using SSH alias %s...\n' "$OF_SSH_HOST"
+printf '[OrthoFinder] Launcher v1.0.1: connecting to Sabrina using SSH alias %s...\n' "$OF_SSH_HOST"
 if ! ssh -T -o ClearAllForwardings=yes -o ConnectTimeout=15 \
     -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
     "$OF_SSH_HOST" "$OF_REMOTE_COMMAND" <<'OF_REMOTE'
@@ -298,7 +308,18 @@ fi
 if [[ -n "$OF_TAXONOMY" ]]; then
     OF_ARGUMENTS+=(--taxonomy-map "$OF_TAXONOMY")
 fi
-OF_CONFIG_HASH="$(sha256sum "$OF_CONFIG" | cut -d ' ' -f 1)"
+if command -v sha256sum >/dev/null 2>&1; then
+    OF_CONFIG_HASH="$(sha256sum < "$OF_CONFIG" | cut -d ' ' -f 1)"
+elif command -v shasum >/dev/null 2>&1; then
+    OF_CONFIG_HASH="$(shasum -a 256 < "$OF_CONFIG" | cut -d ' ' -f 1)"
+else
+    printf '[OrthoFinder remote] Install sha256sum or shasum to verify the research profile.\n' >&2
+    exit 1
+fi
+if [[ ! "$OF_CONFIG_HASH" =~ ^[0-9a-fA-F]{64}$ ]]; then
+    printf '[OrthoFinder remote] Invalid research profile SHA-256 digest.\n' >&2
+    exit 1
+fi
 OF_WORKER_SIGNATURE="$OF_ENV|$OF_CONFIG|$OF_CONFIG_HASH"
 OF_APP_SIGNATURE="$OF_WORKER_SIGNATURE|$OF_RESOURCES|$OF_PORT|$OF_SEQUENCE|$OF_TAXONOMY"
 # Every managed window has an ownership marker and its exact launch settings.
