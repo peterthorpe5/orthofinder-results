@@ -6,6 +6,8 @@ import math
 import os
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from functools import partial
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +33,7 @@ from .expression import (
 from .extensions import extension_evidence
 from .launcher import MODE_ENV
 from .models import ResourceIdentity
+from .motif_evidence import evidence_call, motif_evidence_zip, preview_rna_values, sequence_flags
 from .taxonomy import (
     TaxonomyAuthority,
     read_matching_bundled_taxonomy,
@@ -42,18 +45,27 @@ from .terminal_motif import (
     EXACT_C_TERMINAL,
     REGEX_ANYWHERE,
     REGEX_C_TERMINAL,
+    MotifQuery,
     SequenceSearch,
     motif_group_members,
-    motif_group_summary,
     motif_hierarchy_nodes,
     motif_species,
+    ranked_motif_groups,
     sequence_authority_available,
     validate_sequence_search,
     validate_sequence_sidecar,
 )
 
 _SUMMARY_HELP = {
+    "Rank": "Position in the complete ranked search, before the display limit.",
     "Group": "Exact HOG or original OrthoFinder orthogroup identifier.",
+    "Matching tail (example)": "One matching primary protein's last 20 residues, if present.",
+    "Non-matching tail (example)": "One assessed primary non-match's last 20 residues, if present.",
+    "Non-matching analysis proteins": "Assessed primary proteins without a match.",
+    "Unavailable members": "All group members without a usable sequence, including comparisons.",
+    "Members with RNA-seq": "Group members with recorded contexts, including measured zero.",
+    "Species with RNA-seq": "Species with recorded values across the whole sampled group.",
+    "RNA-seq units": "Units present across experiments. No measurements are pooled here.",
     "Members": "All distinct proteins assigned to the group.",
     "Sequences assessed": "Members with a reconciled non-empty protein sequence.",
     "Sequence coverage": "Sequences assessed divided by all group members.",
@@ -180,11 +192,10 @@ def render_terminal_motif_page(
             required_taxon_ids=taxonomy["required_taxon_ids"],
             excluded_taxon_ids=taxonomy["excluded_taxon_ids"],
         )
-        rows = motif_group_summary(
+        query = MotifQuery(
             resource=resource,
             sidecar_path=sidecar,
-            motif=search.expression,
-            search_mode=search.mode,
+            search=search,
             threshold=filters["threshold"],
             minimum_species=filters["minimum_species"],
             minimum_proteins=filters["minimum_proteins"],
@@ -192,19 +203,20 @@ def render_terminal_motif_page(
             required_species=taxonomy["required_species"],
             group_type=group_type,
             hierarchy_node=hierarchy_node,
-            maximum_rows=filters["maximum_rows"],
             minimum_lineage_fraction=filters["lineage_threshold"],
             required_lineages=required,
             excluded_species=excluded,
         )
+        rows = ranked_motif_groups(query=query, maximum_rows=filters["maximum_rows"])
     except InputValidationError as error:
         st.error(str(error))
         return
 
     st.caption(
         f"Showing {len(rows):,} of {rows[0]['qualifying_group_count'] if rows else 0:,} "
-        "groups that pass. Figures and downloads use the displayed rows. Fractions use only "
-        "successfully reconciled sequences; sequence coverage is reported separately."
+        "groups that pass. Figures and table downloads use the displayed groups. "
+        "The evidence ZIP in Motif candidates includes all passing groups by default. "
+        "Only assessed proteins contribute to the match fractions."
     )
     if not rows:
         st.warning("No group passes the current sequence, conservation and taxonomy filters.")
@@ -225,12 +237,7 @@ def render_terminal_motif_page(
     if expression_only:
         st.subheader("Explore RNA-seq evidence")
     if selected_view == _CANDIDATE_VIEW:
-        _render_candidate_overview(
-            rows=rows,
-            search=search,
-            threshold=filters["threshold"],
-            group_type=group_type,
-        )
+        _render_candidate_overview(rows=rows, query=query)
     elif selected_view == _TAXONOMY_VIEW:
         _render_taxonomic_matrix(
             rows=rows,
@@ -615,17 +622,13 @@ def _render_metrics(
 def _render_candidate_overview(
     *,
     rows: Sequence[Mapping[str, Any]],
-    search: SequenceSearch,
-    threshold: float,
-    group_type: str,
+    query: MotifQuery,
 ) -> None:
     """Render the candidate landscape and complete group table.
 
     Args:
         rows: Records to process in the supplied order.
-        search: Validated pattern, matching mode and query expression.
-        threshold: Minimum fraction of assessed proteins matching the search, inclusive.
-        group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
+        query: Biological selection shared by the summary and complete export.
 
     Returns:
         None. Updates the current Streamlit view.
@@ -640,7 +643,8 @@ def _render_candidate_overview(
             "colour shows sequence coverage. Strong candidates lie towards the upper right "
             "with high coverage. This is sequence evidence, not evidence of binding or degradation."
         )
-    figure = _motif_figure(rows=rows, search=search, threshold=threshold)
+    search = query.search
+    figure = _motif_figure(rows=rows, search=search, threshold=query.threshold)
     stem = _search_stem(search=search)
     render_plotly_figure(
         figure=figure,
@@ -649,14 +653,253 @@ def _render_candidate_overview(
         pdf_width=1600,
         pdf_height=1000,
     )
+    _render_evidence_table(rows=rows, query=query)
+
+
+@st.fragment
+def _render_evidence_table(*, rows: Sequence[Mapping[str, Any]], query: MotifQuery) -> None:
+    """Keep the ranked results in place while inspecting members or changing ZIP scope.
+
+    Args:
+        rows: Ranked, display-limited summary.
+        query: Original criteria without a display limit.
+
+    Returns:
+        None. Renders the summary, deferred export and optional sequence preview.
+    """
+    total = int(rows[0]["qualifying_group_count"])
+    stem = f"{_search_stem(search=query.search)}_{query.group_type.lower()}"
+    identity = sha256(repr((query, len(rows), total)).encode()).hexdigest()[:16]
+    st.subheader("Qualifying groups")
+    st.caption(
+        "Select a row to check its proteins below. Each example shows the last 20 residues "
+        "of one primary protein, not a consensus. An anywhere regex can match outside the tail."
+    )
     display_rows = tuple(_display_summary(row=row) for row in rows)
-    st.dataframe(display_rows, width="stretch", hide_index=True)
+    event = st.dataframe(
+        display_rows, width="stretch", hide_index=True, on_select="rerun",
+        selection_mode="single-row", key=f"motif_table_{identity}",
+        column_config={
+            title: st.column_config.Column(help=help_text)
+            for title, help_text in _SUMMARY_HELP.items()
+            if title in display_rows[0]
+        },
+    )
     render_table_downloads(
         records=display_rows,
-        file_stem=f"{stem}_{group_type.lower()}_summary",
+        file_stem=f"{stem}_summary",
         key="terminal_motif_summary_tsv",
+        tsv_label="Displayed groups · TSV",
+        excel_label="Displayed groups · Excel",
         column_definitions=_SUMMARY_HELP,
-        workbook_title=f"Protein search {search.expression} group summary",
+        workbook_title=f"Protein search {query.search.expression} group summary",
+    )
+    _render_evidence_download(query=query, total=total, stem=stem, identity=identity)
+    selected = event.selection.rows
+    if selected and 0 <= selected[0] < len(rows):
+        _render_sequence_check(query=query, group=rows[selected[0]])
+    elif total > len(rows):
+        rank = st.number_input(
+            "Or inspect a rank beyond the displayed table",
+            min_value=len(rows) + 1, max_value=total, value=None, step=1,
+            key=f"motif_rank_{identity}",
+        )
+        if rank is not None:
+            extra = ranked_motif_groups(query=query, maximum_rows=1, offset=int(rank) - 1)
+            if extra:
+                _render_sequence_check(query=query, group=extra[0])
+
+
+def _render_evidence_download(
+    *, query: MotifQuery, total: int, stem: str, identity: str
+) -> None:
+    """Offer a deferred complete ZIP, with optional smaller batches for large searches.
+
+    Args:
+        query: Biological search and group selection.
+        total: Group count before truncation.
+        stem: Portable filename stem for the search.
+        identity: Filter-specific key to reset range choices after a new search.
+
+    Returns:
+        None. The archive is built only when the user requests it.
+    """
+    st.markdown("#### Sequence evidence")
+    st.caption(
+        "Includes matches, non-matches and missing records for every sampled species. "
+        "The ZIP contains group, species and protein TSVs, full FASTA and search settings. "
+        "Selecting a row only changes the preview."
+    )
+    rna = False
+    if expression_available(resource=query.resource):
+        rna = st.checkbox(
+            "Include RNA-seq values by experiment and tissue in the ZIP", value=True,
+            help="One TSV per unit, including measured zeros. Uncheck for a smaller file; "
+            "the protein table still includes RNA-seq mapping, units and single-unit medians.",
+        )
+    first, last = 1, total
+    if total > 1 and st.toggle("Download a smaller range of ranks", key=f"batch_{identity}"):
+        start, stop = st.columns(2)
+        first = int(start.number_input(
+            "First rank", min_value=1, max_value=total, value=1, key=f"first_{identity}"
+        ))
+        last = int(stop.number_input(
+            "Last rank (inclusive)", min_value=1, max_value=total,
+            value=min(total, 500), key=f"last_{identity}",
+        ))
+        if last < first:
+            st.warning("Last rank must be at least the first rank.")
+            return
+    scope = f"ranks {first:,}–{last:,} of {total:,}"
+    if first == 1 and last == total:
+        scope = f"all {total:,} qualifying groups" if total > 1 else "the qualifying group"
+    st.download_button(
+        f"Download evidence for {scope} (ZIP)",
+        data=partial(
+            motif_evidence_zip, query=query, total_groups=total, first_rank=first, last_rank=last,
+            include_rna_values=rna,
+        ),
+        file_name=f"{stem}_evidence_{first}-{last}_of_{total}.zip",
+        mime="application/zip", key=f"motif_zip_{identity}_{first}_{last}_{rna}", on_click="ignore",
+        help="Built on request. For large searches, choose a smaller rank range above.",
+    )
+
+
+def _render_sequence_check(*, query: MotifQuery, group: Mapping[str, Any]) -> None:
+    """Inspect actual tails and complete proteins for one qualifying group.
+
+    Args:
+        query: Original search, sequence authority and primary species.
+        group: Ranked summary record for the selected group.
+
+    Returns:
+        None. The member filters apply only to this preview.
+    """
+    label = str(group["group_id"])
+    st.subheader(f"Protein check · {label}")
+    st.caption(
+        f"Primary matches: {group['analysis_matching_sequence_count']:,} of "
+        f"{group['analysis_sequence_count']:,} assessed proteins · "
+        f"{group['analysis_matching_species_count']:,} of "
+        f"{group['analysis_assessed_species_count']:,} assessed species. "
+        f"Unavailable across the whole group: {group['unavailable_sequence_count']:,}."
+    )
+    try:
+        members = motif_group_members(
+            resource=query.resource, sidecar_path=query.sidecar_path, group_id=label,
+            motif=query.search.expression, search_mode=query.search.mode,
+            group_type=query.group_type, hierarchy_node=query.hierarchy_node,
+        )
+    except InputValidationError as error:
+        st.error(str(error))
+        return
+    primary = set(query.primary_species())
+    has_rna = expression_available(resource=query.resource)
+    controls = st.columns(2)
+    exceptions = controls[0].toggle("Only non-matches and unavailable proteins")
+    complete = controls[1].toggle("Show full sequences")
+    records = []
+    for member in members:
+        if exceptions and member["motif_match"]:
+            continue
+        sequence = member["sequence"] or ""
+        record = {
+            "Species": member["species_label"],
+            "Protein ID": member["member_id"],
+            "Call": evidence_call(row=member),
+            "C-terminal 20 aa": sequence[-20:],
+            "Matched sequence": member["matched_sequence"],
+            "Length (aa)": member["sequence_length"],
+            "In protein denominator": (
+                member["sequence_available"] and member["species_label"] in primary
+            ),
+            "Check": sequence_flags(sequence=sequence),
+        }
+        if has_rna:
+            record.update({
+                "RNA-seq status": member["rna_evidence_status"],
+                "Gene IDs": member["rna_gene_ids"],
+                "Contexts": member["rna_contexts"],
+                "Units": member["rna_units"],
+                "RNA-seq median": member["rna_median"],
+            })
+        record["Raw FASTA header"] = member["raw_header"]
+        if complete:
+            record["Sequence"] = sequence
+        records.append(record)
+    if not records:
+        st.info("Every member has a sequence and matches this search.")
+    else:
+        st.dataframe(records, width="stretch", hide_index=True)
+        render_table_downloads(
+            records=records,
+            file_stem=f"{label}_{_search_stem(search=query.search)}_protein_preview",
+            key="motif_protein_preview",
+            tsv_label="Displayed proteins · TSV",
+            excel_label="Displayed proteins · Excel",
+            workbook_title=f"{label} protein check",
+        )
+        st.caption(
+            "An internal stop or terminal X is flagged for review. Unavailable proteins and "
+            "comparison species stay outside the protein denominator. Use Protein & group "
+            "explorer for reference alignments."
+        )
+    if has_rna:
+        _render_rna_check(query=query, group_id=label)
+
+
+def _render_rna_check(*, query: MotifQuery, group_id: str) -> None:
+    """Inspect individual measurements independently of the sequence preview filters.
+
+    Args:
+        query: Current run and motif criteria.
+        group_id: One selected HOG or legacy group.
+
+    Returns:
+        None. Renders the bounded context preview for a single unit.
+    """
+    st.caption(
+        "RNA-seq medians summarise recorded contexts only for a single unit. "
+        "Mixed units or missing evidence leave the median blank. A measured zero is 0."
+    )
+    if not st.toggle("Show RNA-seq values for the whole group"):
+        return
+    units = expression_dimensions(resource=query.resource)["units"]
+    if not units:
+        st.info("There are no measured RNA-seq contexts in this resource.")
+        return
+    unit = st.selectbox(
+        "RNA-seq unit to preview", options=units, index=units.index("TPM") if "TPM" in units else 0
+    )
+    try:
+        result = preview_rna_values(query=query, group_id=group_id, unit=unit)
+    except InputValidationError as error:
+        st.error(str(error))
+        return
+    if not result.rows:
+        st.info(f"No uniquely mapped {unit} values for this group.")
+        return
+    if result.truncated:
+        st.warning(
+            f"Showing the first {result.maximum_rows:,} rows. The evidence ZIP includes "
+            "all recorded contexts when RNA-seq values are enabled."
+        )
+    st.dataframe(
+        result.rows, width="stretch", hide_index=True,
+        column_order=(
+            "species_label", "member_id", "gene_id", "gene_name", "expression_value",
+            "expression_unit", "organism_part", "condition", "developmental_stage",
+            "treatment", "experiment_accession", "sample_or_condition", "expression_context",
+            "expression_value_statistic", "metadata_status",
+        ),
+    )
+    render_table_downloads(
+        records=result.rows,
+        file_stem=f"{group_id}_rna_seq_{unit}_preview",
+        key="motif_context_preview",
+        tsv_label="RNA-seq preview · TSV",
+        excel_label="RNA-seq preview · Excel",
+        workbook_title=f"{group_id} RNA-seq preview ({unit})",
     )
 
 
@@ -959,8 +1202,9 @@ def _render_expression_evidence(
     )
     _render_expression_metrics(rows=species_rows, group_count=len(selected_groups))
     st.caption(
-        f"Every selected-evidence table below is restricted to {len(effective_species):,} "
-        "chosen expression species and the selected expression unit."
+        f"Showing {len(effective_species):,} chosen expression species. The heatmap and "
+        "underlying context records use the selected unit. Mapping and coverage reflect "
+        "all recorded units; mixed-unit ranges and medians are blank."
     )
     heatmap_cells = expression_heatmap_cells(
         resource=resource,
@@ -1030,7 +1274,7 @@ def _render_expression_evidence(
 
     st.markdown("#### Selected RNA-seq evidence tables")
     st.write(
-        "These exports follow the selected groups, expression species and expression unit. "
+        "These exports follow the selected groups and expression species. "
         "The aggregated table contains the exact values plotted in the heatmap; the member "
         "table retains uniquely mapped, ambiguous, unmapped and unavailable evidence states."
     )
@@ -1630,19 +1874,33 @@ def _display_summary(*, row: Mapping[str, Any]) -> dict[str, Any]:
         One readable group summary row.
     """
 
-    return {
+    result = {
+        "Rank": row.get("group_rank"),
         "Group": row["group_id"],
+        "Analysis protein match": row["analysis_matching_fraction"],
+        "Analysis species match": row["analysis_species_match_fraction"],
+        "Matching tail (example)": row.get("example_matching_tail") or "",
+        "Non-matching tail (example)": row.get("example_nonmatching_tail") or "",
         "Members": row["total_member_count"],
         "Sequences assessed": row["sequence_count"],
+        "Unavailable members": row["total_member_count"] - row["sequence_count"],
         "Sequence coverage": row["sequence_coverage"],
         "Analysis proteins": row["analysis_sequence_count"],
         "Matching analysis proteins": row["analysis_matching_sequence_count"],
-        "Analysis protein match": row["analysis_matching_fraction"],
+        "Non-matching analysis proteins": (
+            row["analysis_sequence_count"] - row["analysis_matching_sequence_count"]
+        ),
         "Analysis species assessed": row["analysis_assessed_species_count"],
         "Analysis species matching": row["analysis_matching_species_count"],
-        "Analysis species match": row["analysis_species_match_fraction"],
         "All matching species": row["matching_species"] or "",
     }
+    if "rna_observed_members" in row:
+        result.update({
+            "Members with RNA-seq": row["rna_observed_members"],
+            "Species with RNA-seq": row["rna_observed_species"],
+            "RNA-seq units": row["rna_units"],
+        })
+    return result
 
 
 def _display_member(

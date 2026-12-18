@@ -65,9 +65,10 @@ PAGE_GUIDANCE = {
         ),
         read_order=(
             "Define the exact suffix or explicitly enable regex, choose the group system and "
-            "primary lineage, inspect candidate groups and taxonomic calls, then review "
-            "protein identifiers, RNA-seq heatmaps and species intersections. Use Selected "
-            "RNA-seq evidence tables for filtered aggregates, missingness and context rows."
+            "primary lineage, then select a candidate row to inspect tails, complete proteins "
+            "and available RNA-seq values. The evidence ZIP includes all qualifying groups "
+            "by default, even beyond the displayed rows. Use the RNA-seq explorer for "
+            "heatmaps, filtered aggregates and species intersections."
         ),
         caution=(
             "Sequence conservation and RNA-seq provide candidate and biological-context "

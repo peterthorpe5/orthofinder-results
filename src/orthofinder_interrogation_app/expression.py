@@ -31,6 +31,16 @@ _GROUP_TABLES = {
     "HOG": "hog_memberships",
     "LEGACY_ORTHOGROUP": "legacy_orthogroup_memberships",
 }
+# Older resources may contain a pooled summary for a protein measured in both
+# TPM and FPKM. Only present numeric summaries when a single unit is defined.
+_SINGLE_UNIT_VALUES = ", ".join(
+    f"CASE WHEN s.expression_unit_count = 1 AND s.context_count > 0 "
+    f"THEN s.{field} END AS {field}"
+    for field in (
+        "minimum_context_expression_value", "maximum_context_expression_value",
+        "median_context_expression_value",
+    )
+)
 
 
 @dataclass(frozen=True)
@@ -254,8 +264,7 @@ def expression_selected_member_evidence(
             "map.matched_gene_names, map.matched_aliases, map.reason mapping_reason, "
             "s.gene_id, s.gene_name, s.experiment_count, s.selected_expression_units, "
             "s.expression_unit_count, s.context_count, s.positive_context_count, "
-            "s.positive_context_fraction, s.minimum_context_expression_value, "
-            "s.maximum_context_expression_value, s.median_context_expression_value, "
+            f"s.positive_context_fraction, {_SINGLE_UNIT_VALUES}, "
             "s.broad_expression_supported, s.evidence_status "
             f"FROM {table} m LEFT JOIN expression_member_mapping map USING "
             "(run_id, species_label, member_id) LEFT JOIN expression_member_summary s USING "
@@ -465,8 +474,7 @@ def expression_member_evidence(
             "map.matched_gene_ids, map.matched_gene_names, map.matched_aliases, map.reason, "
             "s.gene_id, s.gene_name, s.experiment_count, s.selected_expression_units, "
             "s.context_count, s.positive_context_count, s.positive_context_fraction, "
-            "s.minimum_context_expression_value, s.maximum_context_expression_value, "
-            "s.median_context_expression_value, s.broad_expression_supported, "
+            f"{_SINGLE_UNIT_VALUES}, s.broad_expression_supported, "
             f"s.evidence_status FROM {table} m LEFT JOIN expression_member_mapping map USING "
             "(run_id, species_label, member_id) LEFT JOIN expression_member_summary s USING "
             "(run_id, species_label, member_id) WHERE m.run_id = ? "

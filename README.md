@@ -32,6 +32,11 @@ Git is needed for the pinned signature package. Use `'.[app]'` for a lighter ins
 
 ### Example: a Mac with the February resource
 
+If the `orthofinder_014` Conda environment and the February resource are already installed, run
+`./run_app.sh --motif` from the repository root. Use `./run_app.sh` for the full app or
+`./run_app.sh --check` to check the data path. Both viewers include the same sequence and
+RNA-seq evidence downloads. The launcher accepts `OF_RESOURCE_DIR` for a different resource.
+
 On macOS with Python 3.12 the project selects the Biopython 1.86 wheel. If an existing
 environment reports `duplicate LC_RPATH` while importing `Bio.Align`, `Bio.PDB` or
 `Bio.Nexus`, run these commands in that environment from the repository root:
@@ -131,8 +136,18 @@ flowchart TD
   F --> T["Apply both thresholds and minima"]
   G --> T
   Q --> T
-  T --> L["Rank, count and limit"]
+  T --> L["Rank all passing groups"]
+  L --> V["Preview selected groups"]
+  L --> D["Export all or a rank range"]
 ```
+
+### Check the proteins behind each result
+
+In **Motif candidates**, select a row under **Qualifying groups**. Compare the last 20 residues with the matched text. Turn on **Only non-matches and unavailable proteins** to investigate exceptions or **Show full sequences** to check the entire protein. If the table stops before the rank you need, clear the selection and enter that rank below the table.
+
+**Download evidence** includes **all passing groups** by default, even when **Maximum groups** limits the screen. The ZIP includes the ranked groups, per-species counts, individual protein calls and full sequences (TSV and FASTA), plus the search settings. For large exports you can specify an inclusive rank range. The separate **Displayed groups** buttons export just the visible summary.
+
+When expression is available, select **Show RNA-seq values for the whole group** to inspect individual measurements. The ZIP includes one context table per unit by default. A measured zero is retained. A missing value or mixed-unit median stays blank. Join the protein and expression tables by **group, species and protein ID**, never protein ID alone. See the [file and interpretation guide](docs/motif_expression.md#audit-a-motif-search).
 
 ### Worked example
 
@@ -200,7 +215,7 @@ Go to **Protein signatures → Signature view**. Start with **Data quality & pro
 | Where are the gaps? | Taxonomic search → Selection coverage tree | Distinguish sampled absence, unresolved labels and unsampled taxa. The [reviewed February map](src/orthofinder_interrogation_app/data/results_feb26_ncbi_taxonomy_mapping_20260907.tsv) covers 60 workflow labels, 59 reviewed. |
 | Can I take this further? | Protein research workbench or Protein signatures | The first uses the [OrthoFinder worker](docs/workbench_user_guide.md). The second uses the signature campaign viewer and its own worker. Keep their TOML profiles, queues and workspaces separate. |
 
-For a reproducible result, record the run, group authority, node, exact group ID, primary and comparison taxa, pattern, mode and thresholds. Export the summary, selected species table, member calls and FASTA together. Check the number of rows shown: summary exports follow the display cap, and selected protein exports follow your member filters. Tables use TSV or Excel. Downloadable plots require a local browser for PDF rendering.
+For a reproducible motif result, keep the evidence ZIP with its `search.json`. This records the run, group authority, node, primary and comparison species, pattern, mode, thresholds and ranks. The separate Protein & group explorer downloads follow the selected member filters. Downloadable plots require a local browser for PDF rendering.
 
 ## Troubleshooting
 

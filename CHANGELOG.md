@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Inspect sequence exceptions directly from Motif candidates and download all qualifying
+  groups or a rank range. Include protein FASTA, group/species/member TSVs and search settings.
+- Include RNA-seq mapping and single-unit medians where available, with original context
+  values in separate tables per unit. Existing published resources need no rebuild.
+
 ## 0.14.0 - 2026-12-14
 
 - Restore the focused conservation launcher. Anchor terminal regex alternatives,

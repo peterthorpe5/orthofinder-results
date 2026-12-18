@@ -48,64 +48,69 @@ non-matching sequence evidence. Sequence coverage is displayed separately.
 
 Exact mode is the default. Regex mode is off until the user enables it. Regex patterns use
 DuckDB's RE2-compatible engine over upper-case amino-acid sequences. C-terminal regex mode
-anchors the entire expression, including alternatives. Both `# Protein-motif conservation and RNA-seq evidence
+anchors the entire expression, including alternatives. Both a trailing `$` and a final
+`\Z` are accepted. Unsupported patterns and expressions that match empty input are rejected.
+Species and taxon filters precede ranking. The total number passing is reported before
+the display limit.
 
-## Scientific question
+## Audit a motif search
 
-This workflow identifies OrthoFinder groups containing proteins that match a user-defined
-sequence pattern and asks how broadly that pattern and transcript evidence are distributed
-across the sampled phylogeny. The default pilot question is whether proteins ending in
-asparagine (`N`) occur in broadly conserved plant groups that could justify experimental
-testing as candidate Cereblon substrates. The implementation is deliberately generic:
+In **Motif candidates**, start with the qualifying group table. The two examples are
+the alphabetically first distinct 20-residue tails from assessed primary matches and
+non-matches respectively (or the whole sequence if shorter). They are examples, not
+consensuses or the most frequent tails. A blank example means no member met that
+condition. An anywhere regex can match outside those 20 residues.
 
-- the exact C-terminal suffix can contain any canonical amino-acid sequence;
-- regular expressions can be enabled explicitly and searched anywhere in a protein or
-  anchored at the C-terminus;
-- either root/child hierarchical orthogroups or original flat orthogroups can be queried;
-- primary, required-comparison and excluded lineages are selected from reviewed taxonomy;
-- RNA-seq evidence is attached without labelling any protein as a Cereblon substrate.
-
-A matching motif, orthology and RNA-seq evidence can prioritise pilot experiments. None of
-them demonstrates Cereblon binding, ubiquitination, protein accumulation or degradation.
-
-## Sequence authority and search denominator
-
-The DuckDB `protein_sequences` relation is constructed from the same completed OrthoFinder
-run as the group tables. `WorkingDirectory/SequenceIDs.txt` supplies the exact internal,
-species and published member identifiers; `WorkingDirectory/Species*.fa` supplies the
-sequences. Publication fails unless every identifier reconciles to exactly one sequence.
-Each protein is stored once, rather than duplicated across every HOG hierarchy level.
-The viewer remains compatible with the external Parquet sequence sidecars produced for
-older schema-4 resources.
-
-Resource construction streams the FASTA authority directly into typed Parquet batches of
-at most 25,000 proteins. It does not retain the complete 1.4-million-protein sequence set,
-a duplicate list of Python records and one monolithic Arrow table at the same time. RNA-seq
-integration is deliberately completed before this sequence publication stage so native
-Arrow allocator memory cannot raise the expression analysis's starting resident set.
-
-The app distinguishes four quantities:
-
-1. all published members of the selected group;
-2. members with an assessable sequence;
-3. assessed members belonging to the selected primary species set; and
-4. primary-set members matching the active search.
-
-The protein conservation fraction is item 4 divided by item 3. The species conservation
-fraction is primary species with at least one match divided by primary species with at
-least one assessed sequence. Missing sequences remain unavailable and never count as
-non-matching sequence evidence. Sequence coverage is displayed separately.
-
-Exact mode is the default. Regex mode is off until the user enables it. Regex patterns use
-DuckDB's RE2-compatible engine over upper-case amino-acid sequences. C-terminal regex mode
- and a final `\Z` are
-accepted. Patterns which match empty input or cannot be compiled in RE2 are rejected.
-Species and taxon filters precede ranking and truncation, and the viewer reports the
-number of qualifying groups before the display limit.
+Select a row for **Protein check**. Inspect the matched text against the last residues,
+show complete sequences or isolate non-matches and unavailable proteins. Check the raw
+header for isoform or annotation differences. An internal stop or final X is flagged
+for manual review without changing the original assessment. For groups beyond the
+display limit, clear the row selection and enter a rank. The ranks refer to the
+original search order, even if the visible table is sorted by another column.
 
 Use [reference-relative terminal comparisons](../README.md#is-there-a-c-terminal-extension)
-for candidate overhangs. Displaying a tail or changing its width never changes the search
-or the set used for the conservation fractions.
+for candidate overhangs. A tail alone cannot establish a C-terminal extension.
+
+### Download all qualifying groups
+
+**Displayed groups** TSV and Excel follow the table limit. The **Sequence evidence**
+ZIP defaults to every qualifying group in the run, grouping system and node you
+selected. Preview filters do not change it. For large downloads use **Download a
+smaller range of ranks** (e.g. 1–500 then 501–1,000). Both endpoints are inclusive.
+The app checks the group and protein totals before returning the archive.
+
+| File | Use |
+|---|---|
+| `groups.tsv` | Rank, group counts and fractions, example tails, species lists and, where available, RNA-seq coverage. |
+| `species.tsv` | One row per represented group and species. `mixed_calls` means at least one assessed paralogue matches and another does not. A blank fraction means no assessed sequence. |
+| `proteins.tsv` | Each distinct group/species/member, including unavailable proteins and all comparisons. Includes full cleaned sequence, length, terminal residue, last 20 residues, matched text, quality flags, source identifiers and header. |
+| `proteins.fasta` | All assessable sequences, including non-matches. The first token is the exact `fasta_id` in the protein table. The three components (group, species, protein) are percent-encoded before joining with `|`. |
+| `rna_seq_<unit>.tsv` | Optional original measurements with gene, unit, experiment, tissue, condition, statistic, assay and source provenance. One table per packaged unit, possibly header-only. |
+| `search.json` | Run, schema, authority and node, effective search, thresholds, resolved species/lineages, rank range and export counts. |
+
+To check a group's percentage, filter `proteins.tsv` to that group and
+`in_protein_denominator = True`. Divide the number of `Match` rows by the remaining
+row count. Do not count FASTA headers alone: comparison species are in that file too.
+Do not count expression rows: one protein can have many measurements.
+
+### Inspect RNA-seq alongside the motif
+
+If RNA-seq is packaged, the candidate table reports how many members and species have
+measurements across the sampled group. This is coverage, not a count above a threshold.
+A blank coverage entry means no group summary was published. The protein preview and
+TSV show mapping and context availability. `rna_median` is the median over recorded
+contexts for a uniquely mapped member with exactly one unit. For multiple units the
+median stays blank. Inspect the individual experiments before comparing conditions.
+
+Choose **Show RNA-seq values for the whole group** and select a unit to see original
+measurements for the selected group, irrespective of the protein preview filters.
+The preview explicitly flags a limit of 2,000 rows. For all contexts, leave **Include
+RNA-seq values by experiment and tissue in the ZIP** ticked. This option is independent
+of the RNA-seq explorer's heatmap selections. Join the values to `proteins.tsv` within
+that ZIP using **group_id + species_label + member_id**. A measured zero is retained.
+Unmapped, ambiguous, unassessed and mapped-without-context members stay in the protein
+table without invented values. RNA-seq indicates transcript abundance; it cannot
+establish protein abundance or C-terminal processing.
 
 ## RNA-seq input authority
 
@@ -263,12 +268,13 @@ the reviewed species that were actually assessed.
 
 Full SHA-256 verification is a construction-time operation. The viewer validates the local
 manifest, schema, run identity and required DuckDB relations once per process, opens DuckDB
-read-only, and does not repeatedly checksum the external Atlas partitions. Result views are
-lazy: selecting the RNA-seq view triggers its bounded queries, while other motif views do not.
+read-only, and does not repeatedly checksum the external Atlas partitions. The summary
+reads published coverage only. Detailed expression records load on
+request in the selected-group preview, the ZIP or the RNA-seq explorer.
 Low-cardinality selectors are cached. TSV, Excel and PDF files are generated only after their
 download control is activated.
 
-If the four required expression relations are absent, the dedicated explorer reports an
+If the required expression relations are absent, the dedicated explorer reports an
 allowed-missing resource rather than showing an empty result. Motif, taxonomy, phylogeny and
 dispersion pages remain usable, and unavailable expression evidence is never converted to
 zero. Versions 0.11.5 and 0.11.6 are read-compatible with a completed version-0.11.4

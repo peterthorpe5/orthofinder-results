@@ -12,6 +12,7 @@ import duckdb
 
 from orthofinder_results.errors import InputValidationError
 
+from .expression import expression_available
 from .models import ResourceIdentity
 from .resource import connect_read_only
 
@@ -386,6 +387,40 @@ def _motif_hierarchy_nodes_cached(
     return tuple(str(row[0]) for row in rows)
 
 
+@dataclass(frozen=True, kw_only=True)
+class MotifQuery:
+    """The biological criteria shared by the display and the uncapped evidence export.
+
+    The display limit is deliberately separate. Each required lineage contains the
+    resolved species labels for one clade; labels in excluded_species form a union.
+    """
+
+    resource: ResourceIdentity
+    search: SequenceSearch
+    sidecar_path: Path | None = None
+    threshold: float = DEFAULT_THRESHOLD
+    minimum_species: int = 2
+    minimum_proteins: int = 2
+    analysis_species: Sequence[str] = ()
+    required_species: Sequence[str] = ()
+    minimum_lineage_fraction: float = 0.0
+    required_lineages: Sequence[Sequence[str]] = ()
+    excluded_species: Sequence[str] = ()
+    group_type: str = "HOG"
+    hierarchy_node: str = "N0"
+
+    def primary_species(self) -> tuple[str, ...]:
+        """Resolve the denominator labels for both selection and evidence.
+
+        Returns:
+            Unique primary labels or all species from the active sequence source.
+        """
+        return _normalise_species(
+            values=self.analysis_species,
+            fallback=motif_species(resource=self.resource, sidecar_path=self.sidecar_path),
+        )
+
+
 def motif_group_summary(
     *,
     resource: ResourceIdentity,
@@ -432,129 +467,47 @@ def motif_group_summary(
         and the total before truncation.
     """
 
-    search = validate_sequence_search(expression=motif, mode=search_mode)
-    sequence_relation, sequence_parameters, _columns = _sequence_relation(
-        resource=resource,
-        sidecar_path=sidecar_path,
-    )
-    _validate_summary_filters(
+    query = MotifQuery(
+        resource=resource, sidecar_path=sidecar_path,
+        search=validate_sequence_search(expression=motif, mode=search_mode),
         threshold=threshold,
         minimum_species=minimum_species,
         minimum_proteins=minimum_proteins,
-        maximum_rows=maximum_rows,
+        analysis_species=analysis_species,
+        required_species=required_species,
+        minimum_lineage_fraction=minimum_lineage_fraction,
+        required_lineages=required_lineages,
+        excluded_species=excluded_species,
         group_type=group_type,
+        hierarchy_node=hierarchy_node,
     )
-    selected_species = _normalise_species(
-        values=analysis_species,
-        fallback=motif_species(resource=resource, sidecar_path=sidecar_path),
-    )
-    if not 0 <= minimum_lineage_fraction <= 1:
-        raise InputValidationError("Species fraction must be between zero and one.")
-    lineages = [_normalise_species(values=group, fallback=()) for group in required_lineages]
-    lineage_predicates = " AND list_has_any(matching_labels, ?::VARCHAR[])" * len(lineages)
-    required = _normalise_species(values=required_species, fallback=(), allow_empty=True)
-    table_name = _membership_table(group_type=group_type)
-    hierarchy_clause = " AND hierarchy_node = ?" if group_type == "HOG" else ""
-    predicate_sql = _match_predicate_sql(search=search)
-    connection = connect_read_only(database_path=resource.database_path)
-    parameters: list[Any] = [resource.run_id]
-    if group_type == "HOG":
-        parameters.append(hierarchy_node.strip())
-    parameters.extend(sequence_parameters)
-    parameters.extend(
-        [
-            search.query_expression,
-            list(selected_species),
-            minimum_species,
-            minimum_proteins,
-            threshold,
-            minimum_lineage_fraction,
-            list(required),
-            list(excluded_species),
-            *[list(group) for group in lineages],
-            maximum_rows,
-        ]
-    )
+    return ranked_motif_groups(query=query, maximum_rows=maximum_rows)
+
+
+def ranked_motif_groups(
+    *, query: MotifQuery, maximum_rows: int, offset: int = 0
+) -> tuple[dict[str, Any], ...]:
+    """Read a bounded preview without changing the qualifying population.
+
+    Args:
+        query: Search, resource and resolved taxonomic criteria.
+        maximum_rows: Number of top-ranked groups to display.
+        offset: Number of higher-ranked groups to skip for an individual preview.
+
+    Returns:
+        Ranked records containing the total count before the display limit.
+    """
+    if not 1 <= maximum_rows <= MAX_RESULT_ROWS:
+        raise InputValidationError(
+            f"Maximum result rows must be between 1 and {MAX_RESULT_ROWS:,}."
+        )
+    if offset < 0:
+        raise InputValidationError("Group offset must not be negative.")
+    statement, parameters = _summary_statement(query=query)
+    connection = connect_read_only(database_path=query.resource.database_path)
     try:
         rows = connection.execute(
-            f"WITH membership AS ("
-            f" SELECT DISTINCT group_id, species_label, member_id FROM {table_name}"
-            f" WHERE run_id = ?{hierarchy_clause}"
-            "), joined AS ("
-            " SELECT m.group_id, m.species_label, m.member_id,"
-            "   upper(rtrim(trim(s.sequence), '*')) AS clean_sequence,"
-            "   s.sequence IS NOT NULL AND length(rtrim(trim(s.sequence), '*')) > 0"
-            "     AS sequence_available"
-            f" FROM membership AS m LEFT JOIN {sequence_relation} AS s"
-            " ON s.species_label = m.species_label AND s.member_id = m.member_id"
-            "), classified AS ("
-            " SELECT *, CASE WHEN sequence_available THEN "
-            f"   {predicate_sql} ELSE FALSE END AS motif_match,"
-            "   species_label IN (SELECT unnest(?)) AS analysis_species"
-            " FROM joined"
-            "), summarised AS ("
-            " SELECT group_id, count(*) AS total_member_count,"
-            "   count(*) FILTER (WHERE sequence_available) AS sequence_count,"
-            "   count(*) FILTER (WHERE NOT sequence_available) AS unavailable_sequence_count,"
-            "   count(DISTINCT species_label) AS species_count,"
-            "   count(DISTINCT species_label) FILTER (WHERE sequence_available)"
-            "     AS assessed_species_count,"
-            "   count(*) FILTER (WHERE motif_match) AS matching_sequence_count,"
-            "   count(DISTINCT species_label) FILTER (WHERE motif_match)"
-            "     AS matching_species_count,"
-            "   count(*) FILTER (WHERE analysis_species) AS analysis_member_count,"
-            "   count(*) FILTER (WHERE analysis_species AND sequence_available)"
-            "     AS analysis_sequence_count,"
-            "   count(*) FILTER (WHERE analysis_species AND NOT sequence_available)"
-            "     AS analysis_unavailable_sequence_count,"
-            "   count(DISTINCT species_label) FILTER (WHERE analysis_species)"
-            "     AS analysis_species_count,"
-            "   count(DISTINCT species_label)"
-            "     FILTER (WHERE analysis_species AND sequence_available)"
-            "     AS analysis_assessed_species_count,"
-            "   count(*) FILTER (WHERE analysis_species AND motif_match)"
-            "     AS analysis_matching_sequence_count,"
-            "   count(DISTINCT species_label)"
-            "     FILTER (WHERE analysis_species AND motif_match)"
-            "     AS analysis_matching_species_count,"
-            "   string_agg(DISTINCT species_label, '; ' ORDER BY species_label)"
-            "     AS represented_species,"
-            "   string_agg(DISTINCT species_label, '; ' ORDER BY species_label)"
-            "     FILTER (WHERE sequence_available) AS assessed_species,"
-            "   string_agg(DISTINCT species_label, '; ' ORDER BY species_label)"
-            "     FILTER (WHERE motif_match) AS matching_species,"
-            "   string_agg(DISTINCT species_label, '; ' ORDER BY species_label)"
-            "     FILTER (WHERE analysis_species AND sequence_available)"
-            "     AS analysis_assessed_species,"
-            "   string_agg(DISTINCT species_label, '; ' ORDER BY species_label)"
-            "     FILTER (WHERE analysis_species AND motif_match)"
-            "     AS analysis_matching_species,"
-            " coalesce(list(DISTINCT species_label) FILTER (WHERE motif_match), [])"
-            "     AS matching_labels"
-            " FROM classified GROUP BY group_id"
-            ") SELECT * EXCLUDE(matching_labels), count(*) OVER () AS qualifying_group_count,"
-            " analysis_matching_species_count::DOUBLE / nullif(analysis_assessed_species_count, 0)"
-            "   AS analysis_species_match_fraction,"
-            " sequence_count::DOUBLE / total_member_count AS sequence_coverage,"
-            " matching_sequence_count::DOUBLE / nullif(sequence_count, 0)"
-            "   AS matching_fraction,"
-            " analysis_sequence_count::DOUBLE / nullif(analysis_member_count, 0)"
-            "   AS analysis_sequence_coverage,"
-            " analysis_matching_sequence_count::DOUBLE / nullif(analysis_sequence_count, 0)"
-            "   AS analysis_matching_fraction"
-            " FROM summarised WHERE analysis_assessed_species_count >= ?"
-            " AND analysis_sequence_count >= ?"
-            " AND analysis_matching_sequence_count::DOUBLE"
-            "       / nullif(analysis_sequence_count, 0) >= ?"
-            " AND analysis_matching_species_count::DOUBLE"
-            "       / nullif(analysis_assessed_species_count, 0) >= ?"
-            " AND list_has_all(matching_labels, ?::VARCHAR[])"
-            " AND NOT list_has_any(matching_labels, ?::VARCHAR[])"
-            f"{lineage_predicates}"
-            " ORDER BY analysis_matching_species_count DESC,"
-            " analysis_matching_fraction DESC, analysis_sequence_count DESC, group_id"
-            " LIMIT ?",
-            parameters,
+            statement + " LIMIT ? OFFSET ?", [*parameters, maximum_rows, offset]
         ).fetchall()
         columns = tuple(item[0] for item in connection.description)
     except duckdb.Error as error:
@@ -562,6 +515,152 @@ def motif_group_summary(
     finally:
         connection.close()
     return tuple(dict(zip(columns, row, strict=True)) for row in rows)
+
+
+_SEQUENCE_FIELDS = (
+    "upper(rtrim(trim(s.sequence), '*')) AS clean_sequence,"
+    " coalesce(length(rtrim(trim(s.sequence), '*')), 0) > 0 AS sequence_available"
+)
+
+
+def _summary_statement(*, query: MotifQuery) -> tuple[str, list[Any]]:
+    """Construct the common ranked query before any display or export range.
+
+    Args:
+        query: Resolved search and group criteria.
+
+    Returns:
+        Parameterised DuckDB statement and ordered bindings.
+    """
+    sequence_relation, sequence_parameters, _columns = _sequence_relation(
+        resource=query.resource, sidecar_path=query.sidecar_path
+    )
+    _validate_summary_filters(
+        threshold=query.threshold, minimum_species=query.minimum_species,
+        minimum_proteins=query.minimum_proteins, group_type=query.group_type,
+    )
+    selected_species = query.primary_species()
+    if not 0 <= query.minimum_lineage_fraction <= 1:
+        raise InputValidationError("Species fraction must be between zero and one.")
+    lineages = [_normalise_species(values=group, fallback=()) for group in query.required_lineages]
+    lineage_predicates = " AND list_has_any(matching_labels, ?::VARCHAR[])" * len(lineages)
+    required = _normalise_species(values=query.required_species, fallback=(), allow_empty=True)
+    table_name = _membership_table(group_type=query.group_type)
+    hierarchy_clause = " AND hierarchy_node = ?" if query.group_type == "HOG" else ""
+    predicate_sql = _match_predicate_sql(search=query.search)
+    parameters: list[Any] = [query.resource.run_id]
+    if query.group_type == "HOG":
+        parameters.append(query.hierarchy_node.strip())
+    parameters.extend(sequence_parameters)
+    parameters.extend(
+        [
+            query.search.query_expression,
+            list(selected_species),
+            query.minimum_species,
+            query.minimum_proteins,
+            query.threshold,
+            query.minimum_lineage_fraction,
+            list(required),
+            list(query.excluded_species),
+            *[list(group) for group in lineages],
+        ]
+    )
+    # Attach only the published one-row-per-group coverage, after qualification.
+    # Never join one-to-many RNA-seq observations to the conservation calculation.
+    evidence = "SELECT * FROM ranked"
+    if expression_available(resource=query.resource):
+        evidence = (
+            "SELECT r.*, e.expression_observed_member_count AS rna_observed_members,"
+            " e.expression_observed_species_count AS rna_observed_species,"
+            " e.selected_expression_units AS rna_units"
+            " FROM ranked r LEFT JOIN expression_group_summary e ON e.group_id = r.group_id"
+            " AND e.run_id = ? AND e.group_type = ? AND coalesce(e.hierarchy_node, '') = ?"
+        )
+        node = query.hierarchy_node.strip() if query.group_type == "HOG" else ""
+        parameters.extend((query.resource.run_id, query.group_type, node))
+    statement = (
+        "WITH membership AS ("
+        f" SELECT DISTINCT group_id, species_label, member_id FROM {table_name}"
+        f" WHERE run_id = ?{hierarchy_clause}"
+        "), joined AS ("
+        " SELECT m.group_id, m.species_label, m.member_id,"
+        f"   {_SEQUENCE_FIELDS}"
+        f" FROM membership AS m LEFT JOIN {sequence_relation} AS s"
+        " ON s.species_label = m.species_label AND s.member_id = m.member_id"
+        "), classified AS ("
+        " SELECT *, CASE WHEN sequence_available THEN "
+        f"   {predicate_sql} ELSE FALSE END AS motif_match,"
+        "   species_label IN (SELECT unnest(?)) AS analysis_species"
+        " FROM joined"
+        "), summarised AS ("
+        " SELECT group_id, count(*) AS total_member_count,"
+        "   count(*) FILTER (WHERE sequence_available) AS sequence_count,"
+        "   count(*) FILTER (WHERE NOT sequence_available) AS unavailable_sequence_count,"
+        "   count(DISTINCT species_label) AS species_count,"
+        "   count(DISTINCT species_label) FILTER (WHERE sequence_available)"
+        "     AS assessed_species_count,"
+        "   count(*) FILTER (WHERE motif_match) AS matching_sequence_count,"
+        "   count(DISTINCT species_label) FILTER (WHERE motif_match)"
+        "     AS matching_species_count,"
+        "   count(*) FILTER (WHERE analysis_species) AS analysis_member_count,"
+        "   count(*) FILTER (WHERE analysis_species AND sequence_available)"
+        "     AS analysis_sequence_count,"
+        "   count(*) FILTER (WHERE analysis_species AND NOT sequence_available)"
+        "     AS analysis_unavailable_sequence_count,"
+        "   count(DISTINCT species_label) FILTER (WHERE analysis_species)"
+        "     AS analysis_species_count,"
+        "   count(DISTINCT species_label)"
+        "     FILTER (WHERE analysis_species AND sequence_available)"
+        "     AS analysis_assessed_species_count,"
+        "   count(*) FILTER (WHERE analysis_species AND motif_match)"
+        "     AS analysis_matching_sequence_count,"
+        "   min(right(clean_sequence, 20)) FILTER (WHERE analysis_species AND motif_match)"
+        "     AS example_matching_tail,"
+        "   min(right(clean_sequence, 20)) FILTER (WHERE analysis_species"
+        "     AND sequence_available AND NOT motif_match) AS example_nonmatching_tail,"
+        "   count(DISTINCT species_label)"
+        "     FILTER (WHERE analysis_species AND motif_match)"
+        "     AS analysis_matching_species_count,"
+        "   string_agg(DISTINCT species_label, '; ' ORDER BY species_label)"
+        "     AS represented_species,"
+        "   string_agg(DISTINCT species_label, '; ' ORDER BY species_label)"
+        "     FILTER (WHERE sequence_available) AS assessed_species,"
+        "   string_agg(DISTINCT species_label, '; ' ORDER BY species_label)"
+        "     FILTER (WHERE motif_match) AS matching_species,"
+        "   string_agg(DISTINCT species_label, '; ' ORDER BY species_label)"
+        "     FILTER (WHERE analysis_species AND sequence_available)"
+        "     AS analysis_assessed_species,"
+        "   string_agg(DISTINCT species_label, '; ' ORDER BY species_label)"
+        "     FILTER (WHERE analysis_species AND motif_match)"
+        "     AS analysis_matching_species,"
+        " coalesce(list(DISTINCT species_label) FILTER (WHERE motif_match), [])"
+        "     AS matching_labels"
+        " FROM classified GROUP BY group_id"
+        "), qualifying AS ("
+        " SELECT * EXCLUDE(matching_labels), count(*) OVER () AS qualifying_group_count,"
+        " analysis_matching_species_count::DOUBLE / nullif(analysis_assessed_species_count, 0)"
+        "   AS analysis_species_match_fraction,"
+        " sequence_count::DOUBLE / total_member_count AS sequence_coverage,"
+        " matching_sequence_count::DOUBLE / nullif(sequence_count, 0)"
+        "   AS matching_fraction,"
+        " analysis_sequence_count::DOUBLE / nullif(analysis_member_count, 0)"
+        "   AS analysis_sequence_coverage,"
+        " analysis_matching_sequence_count::DOUBLE / nullif(analysis_sequence_count, 0)"
+        "   AS analysis_matching_fraction"
+        " FROM summarised WHERE analysis_assessed_species_count >= ?"
+        " AND analysis_sequence_count >= ?"
+        " AND analysis_matching_sequence_count::DOUBLE"
+        "       / nullif(analysis_sequence_count, 0) >= ?"
+        " AND analysis_matching_species_count::DOUBLE"
+        "       / nullif(analysis_assessed_species_count, 0) >= ?"
+        " AND list_has_all(matching_labels, ?::VARCHAR[])"
+        " AND NOT list_has_any(matching_labels, ?::VARCHAR[])"
+        f"{lineage_predicates}"
+        "), ranked AS (SELECT row_number() OVER (ORDER BY analysis_matching_species_count DESC,"
+        " analysis_matching_fraction DESC, analysis_sequence_count DESC, group_id) AS group_rank,"
+        f" * FROM qualifying) {evidence} ORDER BY group_rank"
+    )
+    return statement, parameters
 
 
 def motif_group_members(
@@ -590,53 +689,109 @@ def motif_group_members(
         the cleaned sequence.
     """
 
-    search = validate_sequence_search(expression=motif, mode=search_mode)
-    sequence_relation, sequence_parameters, sequence_columns = _sequence_relation(
-        resource=resource,
-        sidecar_path=sidecar_path,
+    query = MotifQuery(
+        resource=resource, sidecar_path=sidecar_path, group_type=group_type,
+        hierarchy_node=hierarchy_node,
+        search=validate_sequence_search(expression=motif, mode=search_mode),
     )
-    raw_header_sql = "COALESCE(s.raw_header, '')" if "raw_header" in sequence_columns else "''"
-    source_fasta_sql = (
-        "COALESCE(s.source_fasta, '')" if "source_fasta" in sequence_columns else "''"
-    )
-    table_name = _membership_table(group_type=group_type)
-    hierarchy_clause = " AND m.hierarchy_node = ?" if group_type == "HOG" else ""
-    predicate_sql = _match_predicate_sql(search=search)
-    match_text_sql = _matched_text_sql(search=search)
-    parameters: list[Any] = [*sequence_parameters, resource.run_id]
-    if group_type == "HOG":
-        parameters.append(hierarchy_node.strip())
-    parameters.extend([group_id, search.query_expression])
-    parameters.extend(_matched_text_parameters(search=search))
+    statement, parameters = _member_statement(query=query, group_id=group_id)
     connection = connect_read_only(database_path=resource.database_path)
     try:
-        rows = connection.execute(
-            "WITH joined AS ("
-            " SELECT DISTINCT m.species_label, m.member_id, s.internal_id,"
-            f"   {raw_header_sql} AS raw_header,"
-            f"   {source_fasta_sql} AS source_fasta,"
-            "   upper(rtrim(trim(s.sequence), '*')) AS clean_sequence,"
-            "   s.sequence IS NOT NULL AND length(rtrim(trim(s.sequence), '*')) > 0"
-            "     AS sequence_available"
-            f" FROM {table_name} AS m LEFT JOIN {sequence_relation} AS s"
-            " ON s.species_label = m.species_label AND s.member_id = m.member_id"
-            f" WHERE m.run_id = ?{hierarchy_clause} AND m.group_id = ?"
-            ") SELECT species_label, member_id, internal_id, raw_header, source_fasta,"
-            " CASE WHEN sequence_available THEN length(clean_sequence) END AS sequence_length,"
-            " sequence_available, CASE WHEN sequence_available THEN "
-            f" {predicate_sql} ELSE FALSE END AS motif_match,"
-            " CASE WHEN sequence_available THEN "
-            f" {match_text_sql} ELSE '' END AS matched_sequence,"
-            " clean_sequence AS sequence"
-            " FROM joined ORDER BY motif_match DESC, species_label, member_id",
-            parameters,
-        ).fetchall()
+        rows = connection.execute(statement, parameters).fetchall()
         columns = tuple(item[0] for item in connection.description)
     except duckdb.Error as error:
         raise InputValidationError(f"Could not retrieve group motif members: {error}") from error
     finally:
         connection.close()
     return tuple(dict(zip(columns, row, strict=True)) for row in rows)
+
+
+def _selected_membership(
+    *, query: MotifQuery, group_id: str | None
+) -> tuple[str, list[Any]]:
+    """Select each scoped membership once for both sequence and expression queries.
+
+    Args:
+        query: Run and grouping authority.
+        group_id: One exact ID, or None for the current export's motif_hits table.
+
+    Returns:
+        A deduplicated membership statement and its parameters.
+    """
+    table = _membership_table(group_type=query.group_type)
+    parameters: list[Any] = [query.resource.run_id]
+    conditions = ["run_id = ?"]
+    if query.group_type == "HOG":
+        conditions.append("hierarchy_node = ?")
+        parameters.append(query.hierarchy_node.strip())
+    if group_id is None:
+        conditions.append("group_id IN (SELECT group_id FROM motif_hits)")
+    else:
+        conditions.append("group_id = ?")
+        parameters.append(group_id)
+    return (
+        f"SELECT DISTINCT run_id, group_id, species_label, member_id FROM {table}"
+        f" WHERE {' AND '.join(conditions)}",
+        parameters,
+    )
+
+
+def _member_statement(
+    *, query: MotifQuery, group_id: str | None
+) -> tuple[str, list[Any]]:
+    """Build the same deduplicated protein calls for inspection and bulk export.
+
+    Args:
+        query: Resource, grouping and validated search definition.
+        group_id: Single group ID, or None to join the export's temporary motif_hits table.
+
+    Returns:
+        SQL and positional bindings. Bulk results are ordered by group and species.
+    """
+    sequence_relation, sequence_parameters, columns = _sequence_relation(
+        resource=query.resource, sidecar_path=query.sidecar_path
+    )
+    header = "coalesce(s.raw_header, '')" if "raw_header" in columns else "''"
+    source = "coalesce(s.source_fasta, '')" if "source_fasta" in columns else "''"
+    membership, parameters = _selected_membership(query=query, group_id=group_id)
+    order = "group_id" if group_id is None else "motif_match DESC"
+    extra = joins = ""
+    if expression_available(resource=query.resource):
+        extra = (
+            ", coalesce(a.mapping_status, 'NOT_ASSESSED') AS rna_mapping_status"
+            ", CASE WHEN a.mapping_status = 'MAPPED_UNIQUE'"
+            " THEN coalesce(e.evidence_status, 'NO_EXPRESSION_RECORDS')"
+            " ELSE coalesce(a.mapping_status, 'NOT_ASSESSED') END AS rna_evidence_status"
+            ", a.matched_gene_ids AS rna_gene_ids, a.matched_gene_names AS rna_gene_names"
+            ", e.context_count AS rna_contexts, e.selected_expression_units AS rna_units"
+            ", CASE WHEN e.expression_unit_count = 1 AND e.context_count > 0"
+            " THEN e.median_context_expression_value END AS rna_median"
+        )
+        joins = (
+            " LEFT JOIN expression_member_mapping a USING (run_id, species_label, member_id)"
+            " LEFT JOIN expression_member_summary e ON e.run_id = m.run_id"
+            " AND e.species_label = m.species_label AND e.member_id = m.member_id"
+            " AND a.mapping_status = 'MAPPED_UNIQUE' AND e.mapping_status = 'MAPPED_UNIQUE'"
+        )
+    parameters.extend(sequence_parameters)
+    parameters.append(query.search.query_expression)
+    parameters.extend(_matched_text_parameters(search=query.search))
+    statement = (
+        f"WITH membership AS ({membership}), joined AS ("
+        " SELECT m.*, s.internal_id,"
+        f" {header} AS raw_header, {source} AS source_fasta, {_SEQUENCE_FIELDS}{extra}"
+        f" FROM membership AS m{joins} LEFT JOIN {sequence_relation} AS s"
+        " ON s.species_label = m.species_label AND s.member_id = m.member_id"
+        ") SELECT * EXCLUDE (run_id, clean_sequence),"
+        " CASE WHEN sequence_available THEN length(clean_sequence) END AS sequence_length,"
+        " CASE WHEN sequence_available THEN "
+        f" {_match_predicate_sql(search=query.search)} ELSE FALSE END AS motif_match,"
+        " CASE WHEN sequence_available THEN "
+        f" {_matched_text_sql(search=query.search)} ELSE '' END AS matched_sequence,"
+        " clean_sequence AS sequence"
+        f" FROM joined ORDER BY {order}, species_label, member_id"
+    )
+    return statement, parameters
 
 
 def _sequence_relation(
@@ -711,7 +866,6 @@ def _validate_summary_filters(
     threshold: float,
     minimum_species: int,
     minimum_proteins: int,
-    maximum_rows: int,
     group_type: str,
 ) -> None:
     """Reject unsafe or contradictory sequence-summary controls.
@@ -720,7 +874,6 @@ def _validate_summary_filters(
         threshold: Minimum fraction of assessed proteins matching the search, inclusive.
         minimum_species: Minimum distinct primary species with sequence evidence.
         minimum_proteins: Minimum primary proteins with sequence evidence.
-        maximum_rows: Upper bound on rows returned after all filters.
         group_type: Membership authority, HOG or LEGACY_ORTHOGROUP.
 
     Returns:
@@ -733,10 +886,6 @@ def _validate_summary_filters(
         raise InputValidationError("Minimum species must be between 1 and 100,000.")
     if not 1 <= minimum_proteins <= 10_000_000:
         raise InputValidationError("Minimum proteins must be between 1 and 10,000,000.")
-    if not 1 <= maximum_rows <= MAX_RESULT_ROWS:
-        raise InputValidationError(
-            f"Maximum result rows must be between 1 and {MAX_RESULT_ROWS:,}."
-        )
     if group_type not in GROUP_TYPES:
         raise InputValidationError(f"Unsupported OrthoFinder group type: {group_type}")
 
