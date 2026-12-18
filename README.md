@@ -240,3 +240,16 @@ python scripts/coverage_badge.py --report coverage.json --badge docs/coverage.sv
 ```
 
 Refresh the badge after a successful release run. Commit the small SVG, not generated reports, caches or campaign data. Integration tests build a synthetic campaign; scheduler tests require Bash, rsync and a SHA-256 utility. CI also runs the Node test. See [critical evaluation](docs/code_review.md), [release history](CHANGELOG.md), [migration provenance](MIGRATION_PROVENANCE.md) and [licence](LICENSE).
+
+### If GitHub cannot allocate a Mac
+
+Pushes and pull requests normally use Apple Silicon (`macos-latest`). If GitHub reports
+a runner capacity problem **before the first step starts**, open **Actions → CI →
+Run workflow**, select the same branch and choose `macos-26-intel`. This starts a new
+run with all three Linux jobs and the same native module, conservation and launcher
+checks on an Intel Mac. It does not verify Apple Silicon or change the earlier run.
+
+For a prolonged shortage, set the Actions repository variable `CI_MACOS_RUNNER` to
+`macos-26-intel` for subsequent pushes and pull requests. Delete the variable to
+restore the default. A manual choice takes precedence. If a test actually fails,
+inspect its log on the affected architecture.

@@ -3,6 +3,16 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: Mac for this run (choose Intel when Apple Silicon is busy)
+        type: choice
+        required: true
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-latest
 
 permissions:
   contents: read
@@ -10,7 +20,10 @@ permissions:
 jobs:
   macos-biopython:
     name: macOS native modules and terminal conservation
-    runs-on: macos-latest
+    # Only permit these two hosted images. A manual choice overrides the repository setting.
+    runs-on: >-
+      ${{ (inputs.macos_runner || vars.CI_MACOS_RUNNER) == 'macos-26-intel'
+          && 'macos-26-intel' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
